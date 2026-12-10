@@ -16,6 +16,10 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+### Flash Sale countdown
+
+Set `FLASH_SALE_END_AT` in `.env.local` or the deployment environment to the campaign deadline in ISO 8601 with a timezone, for example `2026-12-31T23:59:59+06:00`. The countdown uses that deadline. After it expires, the section shows “Featured deals” and continues displaying the products tagged for Flash Sale.
+
 You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

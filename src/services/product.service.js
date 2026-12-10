@@ -1,0 +1,28 @@
+import apiClient, { serverFetch } from "./apiClient";
+
+// ক্লায়েন্ট-সাইড প্রোডাক্ট লিস্ট (ফিল্টার, সার্চ, সর্ট, ইনফিনিট লোড)
+export async function getProducts(params = {}) {
+  // খালি প্যারামিটার বাদ দিয়ে ক্লিন কুয়েরি পাঠানো
+  const cleanParams = Object.fromEntries(
+    Object.entries(params).filter(([_, v]) => v !== "" && v !== null && v !== undefined)
+  );
+  return apiClient.get("/products", { params: cleanParams });
+}
+
+// সার্ভার-সাইড প্রোডাক্ট লিস্ট (হোমপেজ ও ক্যাশেড সেকশনের জন্য)
+export async function getProductsServer(queryString = "", { revalidate = 300 } = {}) {
+  return serverFetch(`/products${queryString ? `?${queryString}` : ""}`, {
+    tags: ["products"],
+    revalidate,
+  });
+}
+
+// সিঙ্গেল প্রোডাক্ট + ভ্যারিয়েন্ট + approved রিভিউ + ল্যান্ডিং সেকশন (সার্ভার/SEO)
+export async function getProductBySlugServer(slug) {
+  return serverFetch(`/products/${slug}`, { revalidate: 0 });
+}
+
+// সিঙ্গেল প্রোডাক্ট (ক্লায়েন্ট)
+export async function getProductBySlug(slug) {
+  return apiClient.get(`/products/${slug}`);
+}

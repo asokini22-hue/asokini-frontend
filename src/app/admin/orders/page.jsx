@@ -1,0 +1,526 @@
+"use client";
+
+import { Suspense, useState } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  Search,
+  Phone,
+  CheckCircle2,
+  Truck,
+  Printer,
+  Package,
+  XCircle,
+  RotateCcw,
+  Loader2,
+  X,
+} from "lucide-react";
+import {
+  getAdminOrders,
+  confirmAdminOrder,
+  updateAdminOrderStatus,
+} from "@/services/admin.service";
+import { useSettings } from "@/hooks/useSettings";
+import InvoicePrint from "@/components/admin/InvoicePrint";
+import { formatPrice, toBanglaDigits } from "@/lib/utils";
+import { useLanguage } from "@/components/shared/LanguageProvider";
+
+const STATUS_TABS = [
+  { key: "", label: "সব অর্ডার", englishLabel: "All orders" },
+  { key: "PENDING", label: "পেন্ডিং", englishLabel: "Pending" },
+  { key: "CONFIRMED", label: "কনফার্মড", englishLabel: "Confirmed" },
+  { key: "PACKAGING", label: "প্যাকেজিং", englishLabel: "Packaging" },
+  { key: "SHIPPED", label: "শিপড", englishLabel: "Shipped" },
+  { key: "DELIVERED", label: "ডেলিভারড", englishLabel: "Delivered" },
+  { key: "CANCELLED", label: "ক্যানসেলড", englishLabel: "Cancelled" },
+  { key: "RETURNED", label: "রিটার্নড", englishLabel: "Returned" },
+];
+
+const STATUS_BADGE = {
+  PENDING: { label: "পেন্ডিং", englishLabel: "Pending", className: "bg-amber-100 text-amber-800" },
+  CONFIRMED: { label: "কনফার্মড", englishLabel: "Confirmed", className: "bg-blue-100 text-blue-800" },
+  PACKAGING: { label: "প্যাকেজিং", englishLabel: "Packaging", className: "bg-indigo-100 text-indigo-800" },
+  SHIPPED: { label: "শিপড", englishLabel: "Shipped", className: "bg-purple-100 text-purple-800" },
+  DELIVERED: { label: "ডেলিভারড", englishLabel: "Delivered", className: "bg-emerald-100 text-emerald-800" },
+  CANCELLED: { label: "ক্যানসেলড", englishLabel: "Cancelled", className: "bg-red-100 text-red-700" },
+  RETURNED: { label: "রিটার্নড", englishLabel: "Returned", className: "bg-gray-200 text-gray-800" },
+};
+
+// ডকুমেন্টেশন §৬(গ) অনুযায়ী বৈধ পরবর্তী স্ট্যাটাসসমূহ
+const ALLOWED_NEXT = {
+  PENDING: ["CANCELLED"], // CONFIRMED আলাদা confirm এন্ডপয়েন্ট দিয়ে হবে
+  CONFIRMED: ["PACKAGING", "CANCELLED"],
+  PACKAGING: ["SHIPPED", "CANCELLED"],
+  SHIPPED: ["DELIVERED", "CANCELLED", "RETURNED"],
+  DELIVERED: ["RETURNED"],
+  CANCELLED: [],
+  RETURNED: [],
+};
+
+function AdminOrdersContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { t, language } = useLanguage();
+  const formatDigits = (value) =>
+    language === "en" ? String(value) : toBanglaDigits(value);
+
+  const activeStatus = searchParams.get("status") || "";
+  const [searchInput, setSearchInput] = useState(searchParams.get("q") || "");
+  const activeQuery = searchParams.get("q") || "";
+
+  const [invoiceOrder, setInvoiceOrder] = useState(null);
+  const [shipModalOrder, setShipModalOrder] = useState(null);
+  const [courierName, setCourierName] = useState("Steadfast");
+  const [trackingCode, setTrackingCode] = useState("");
+  const [adminNote, setAdminNote] = useState("");
+
+  const { data: settingsRes } = useSettings();
+  const settings = settingsRes?.data || null;
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["admin-orders", activeStatus, activeQuery],
+    queryFn: () =>
+      getAdminOrders({
+        ...(activeStatus ? { status: activeStatus } : {}),
+        ...(activeQuery ? { q: activeQuery } : {}),
+      }),
+    staleTime: 15 * 1000,
+  });
+
+  const orders = Array.isArray(data?.data) ? data.data : [];
+
+  const invalidateOrders = () => {
+    queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
+  };
+
+  // এক ক্লিকে অর্ডার কনফার্ম (PENDING -> CONFIRMED + স্টক কমানো)
+  const confirmMutation = useMutation({
+    mutationFn: (id) => confirmAdminOrder(id),
+    onSuccess: () => {
+      toast.success(t("অর্ডার কনফার্ম হয়েছে এবং স্টক আপডেট করা হয়েছে!", "Order confirmed and stock updated!"));
+      invalidateOrders();
+    },
+    onError: (err) => {
+      toast.error(err?.message || t("অর্ডার কনফার্ম করতে সমস্যা হয়েছে।", "Could not confirm the order."));
+    },
+  });
+
+  // অন্যান্য স্ট্যাটাস আপডেট
+  const statusMutation = useMutation({
+    mutationFn: ({ id, payload }) => updateAdminOrderStatus(id, payload),
+    onSuccess: () => {
+      toast.success(t("অর্ডার স্ট্যাটাস আপডেট হয়েছে!", "Order status updated!"));
+      setShipModalOrder(null);
+      setTrackingCode("");
+      setAdminNote("");
+      invalidateOrders();
+    },
+    onError: (err) => {
+      toast.error(err?.message || t("স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে।", "Could not update order status."));
+    },
+  });
+
+  const updateUrl = (nextStatus, nextQ) => {
+    const params = new URLSearchParams();
+    if (nextStatus) params.set("status", nextStatus);
+    if (nextQ) params.set("q", nextQ);
+    const qs = params.toString();
+    router.push(qs ? `/admin/orders?${qs}` : "/admin/orders", { scroll: false });
+  };
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    updateUrl(activeStatus, searchInput.trim());
+  };
+
+  const handleStatusAction = (order, nextStatus) => {
+    if (nextStatus === "SHIPPED") {
+      setCourierName(order.courierName || "Steadfast");
+      setTrackingCode(order.trackingCode || "");
+      setAdminNote(order.adminNote || "");
+      setShipModalOrder(order);
+      return;
+    }
+
+    if (
+      (nextStatus === "CANCELLED" || nextStatus === "RETURNED") &&
+      !window.confirm(
+        t(
+          `আপনি কি নিশ্চিত এই অর্ডারটি ${nextStatus === "CANCELLED" ? "ক্যানসেল" : "রিটার্ন"} করতে চান? (আগে স্টক কমানো থাকলে অটো ফেরত যাবে)`,
+          `Are you sure you want to ${nextStatus === "CANCELLED" ? "cancel" : "return"} this order? Any deducted stock will be restored.`
+        )
+      )
+    ) {
+      return;
+    }
+
+    statusMutation.mutate({ id: order.id, payload: { status: nextStatus } });
+  };
+
+  const handleShipSubmit = (e) => {
+    e.preventDefault();
+    if (!shipModalOrder) return;
+    statusMutation.mutate({
+      id: shipModalOrder.id,
+      payload: {
+        status: "SHIPPED",
+        courierName: courierName.trim(),
+        trackingCode: trackingCode.trim(),
+        adminNote: adminNote.trim(),
+      },
+    });
+  };
+
+  const isBusy = confirmMutation.isPending || statusMutation.isPending;
+
+  return (
+    <div className="space-y-5">
+      {/* হেডার ও সার্চ */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
+            {t("অর্ডার ম্যানেজমেন্ট", "Order management")}
+          </h1>
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+            {t(
+              "ফোনে ভেরিফাই করে এক ক্লিকে অর্ডার কনফার্ম, কুরিয়ার ও ইনভয়েস প্রিন্ট করুন",
+              "Verify orders by phone, confirm them, manage shipping, and print invoices."
+            )}
+          </p>
+        </div>
+
+        <form onSubmit={handleSearch} className="flex gap-2 w-full md:w-80">
+          <div className="relative flex-1">
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder={t("অর্ডার নম্বর, ফোন বা নাম...", "Order number, phone, or name...")}
+              className="w-full h-10 pl-3 pr-9 rounded-xl border border-gray-300 bg-white text-sm focus:outline-none focus:border-orange-500"
+            />
+            <Search className="w-4 h-4 text-gray-400 absolute right-3 top-3" />
+          </div>
+          <button
+            type="submit"
+            className="px-4 h-10 bg-gray-900 hover:bg-orange-600 text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            {t("খুঁজুন", "Search")}
+          </button>
+        </form>
+      </div>
+
+      {/* স্ট্যাটাস ফিল্টার ট্যাব */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        {STATUS_TABS.map((tab) => (
+          <button
+            key={tab.key || "all"}
+            type="button"
+            onClick={() => updateUrl(tab.key, activeQuery)}
+            className={`shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
+              activeStatus === tab.key
+                ? "bg-orange-500 text-white shadow-xs"
+                : "bg-white border border-gray-200 text-gray-700 hover:border-orange-400"
+            }`}
+          >
+            {t(tab.label, tab.englishLabel)}
+          </button>
+        ))}
+      </div>
+
+      {/* অর্ডার তালিকা */}
+      {isLoading ? (
+        <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center text-sm text-gray-500 flex items-center justify-center gap-2">
+          <Loader2 className="w-4 h-4 animate-spin text-orange-600" />
+          <span>{t("অর্ডার লোড হচ্ছে...", "Loading orders...")}</span>
+        </div>
+      ) : orders.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center text-sm text-gray-500">
+          {t("কোনো অর্ডার পাওয়া যায়নি।", "No orders found.")}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {orders.map((order) => {
+            const badge = STATUS_BADGE[order.status] || STATUS_BADGE.PENDING;
+            const nextStatuses = ALLOWED_NEXT[order.status] || [];
+
+            return (
+              <div
+                key={order.id}
+                className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-5 shadow-xs space-y-4"
+              >
+                {/* উপরের সারি: অর্ডার নং, স্ট্যাটাস, মোট টাকা ও ইনভয়েস বাটন */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-gray-100">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="font-bold text-gray-900 text-sm sm:text-base">
+                      {order.orderNumber}
+                    </span>
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-md ${badge.className}`}
+                    >
+                      {t(badge.label, badge.englishLabel)}
+                    </span>
+                    <span className="text-xs text-gray-400">
+                      {order.createdAt
+                        ? new Date(order.createdAt).toLocaleString(language === "en" ? "en-GB" : "bn-BD")
+                        : ""}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <span className="text-base font-bold text-orange-600">
+                      {formatPrice(order.total, language)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setInvoiceOrder(order)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 hover:border-orange-500 text-xs font-semibold text-gray-700 hover:text-orange-600 transition-colors"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>{t("ইনভয়েস", "Invoice")}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* মাঝের অংশ: কাস্টমার তথ্য + প্রোডাক্ট আইটেম */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs sm:text-sm">
+                  <div className="lg:col-span-5 space-y-1">
+                    <p className="font-bold text-gray-900">{order.customerName}</p>
+                    <a
+                      href={`tel:${order.phone}`}
+                      className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold hover:underline"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>{order.phone}</span>
+                    </a>
+                    <p className="text-gray-600">
+                      {order.address}
+                      {order.area ? `, ${order.area}` : ""},{" "}
+                      <strong>{order.district}</strong>
+                    </p>
+                    {order.note && (
+                      <p className="text-amber-700 bg-amber-50 px-2.5 py-1 rounded-md inline-block mt-1">
+                        {t("কাস্টমার নোট:", "Customer note:")} {order.note}
+                      </p>
+                    )}
+                    {(order.courierName || order.trackingCode) && (
+                      <p className="text-purple-700 font-medium pt-1">
+                        {t("কুরিয়ার:", "Courier:")} {order.courierName || "—"} | {t("ট্র্যাকিং:", "Tracking:")}{" "}
+                        <strong>{order.trackingCode || "—"}</strong>
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="lg:col-span-7 bg-gray-50 rounded-xl p-3 space-y-1.5">
+                    {(order.items || []).map((item, idx) => (
+                      <div
+                        key={item.id || idx}
+                        className="flex items-center justify-between gap-2 text-xs sm:text-sm"
+                      >
+                        <span className="text-gray-800 font-medium">
+                          {item.productName}
+                          {item.variantName ? ` (${item.variantName})` : ""} ×{" "}
+                          {formatDigits(item.quantity)}
+                        </span>
+                        <span className="font-semibold text-gray-900 shrink-0">
+                          {formatPrice(item.lineTotal, language)}
+                        </span>
+                      </div>
+                    ))}
+                    <div className="pt-1.5 mt-1.5 border-t border-gray-200 flex justify-between text-xs text-gray-500">
+                      <span>{t("ডেলিভারি চার্জ", "Delivery charge")} ({order.deliveryZone})</span>
+                      <span>{formatPrice(order.deliveryCharge, language)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* নিচের অ্যাকশন বাটন (বৈধ ট্রানজিশন অনুযায়ী) */}
+                {(order.status === "PENDING" || nextStatuses.length > 0) && (
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-100">
+                    {order.status === "PENDING" && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => confirmMutation.mutate(order.id)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 text-white text-xs sm:text-sm font-bold rounded-xl transition-colors"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>{t("অর্ডার কনফার্ম (স্টক কমবে)", "Confirm order (deduct stock)")}</span>
+                      </button>
+                    )}
+
+                    {nextStatuses.includes("PACKAGING") && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleStatusAction(order, "PACKAGING")}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl"
+                      >
+                        <Package className="w-3.5 h-3.5" />
+                        <span>{t("প্যাকেজিং শুরু", "Start packaging")}</span>
+                      </button>
+                    )}
+
+                    {nextStatuses.includes("SHIPPED") && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleStatusAction(order, "SHIPPED")}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-xl"
+                      >
+                        <Truck className="w-3.5 h-3.5" />
+                        <span>{t("কুরিয়ারে পাঠান", "Mark as shipped")}</span>
+                      </button>
+                    )}
+
+                    {nextStatuses.includes("DELIVERED") && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleStatusAction(order, "DELIVERED")}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{t("ডেলিভারি সম্পন্ন করুন", "Mark as delivered")}</span>
+                      </button>
+                    )}
+
+                    {nextStatuses.includes("CANCELLED") && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleStatusAction(order, "CANCELLED")}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold rounded-xl"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>{t("ক্যানসেল", "Cancel")}</span>
+                      </button>
+                    )}
+
+                    {nextStatuses.includes("RETURNED") && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleStatusAction(order, "RETURNED")}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold rounded-xl"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>{t("রিটার্নড", "Return")}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* SHIPPED কুরিয়ার ও ট্র্যাকিং কোড মডাল */}
+      {shipModalOrder && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl w-full max-w-md p-5 sm:p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <h3 className="font-bold text-gray-900 text-base">
+                {t("কুরিয়ার তথ্য দিন", "Enter courier details")} ({shipModalOrder.orderNumber})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShipModalOrder(null)}
+                className="p-1 text-gray-400 hover:text-gray-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleShipSubmit} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  {t("কুরিয়ারের নাম", "Courier name")}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={courierName}
+                  onChange={(e) => setCourierName(e.target.value)}
+                  placeholder={t("যেমন: Steadfast / Pathao / RedX", "e.g. Steadfast / Pathao / RedX")}
+                  className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  {t("ট্র্যাকিং কোড / কনসাইনমেন্ট আইডি", "Tracking code / consignment ID")}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={trackingCode}
+                  onChange={(e) => setTrackingCode(e.target.value)}
+                  placeholder="যেমন: SF-984512"
+                  className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  {t("অ্যাডমিন নোট (ঐচ্ছিক)", "Admin note (optional)")}
+                </label>
+                <input
+                  type="text"
+                  value={adminNote}
+                  onChange={(e) => setAdminNote(e.target.value)}
+                  placeholder={t("অভ্যন্তরীণ নোট", "Internal note")}
+                  className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShipModalOrder(null)}
+                  className="px-4 py-2 rounded-xl border border-gray-300 text-xs sm:text-sm font-semibold text-gray-700"
+                >
+                  {t("বাতিল", "Cancel")}
+                </button>
+                <button
+                  type="submit"
+                  disabled={statusMutation.isPending}
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5"
+                >
+                  {statusMutation.isPending && (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  )}
+                  <span>{t("শিপড কনফার্ম করুন", "Confirm shipment")}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* প্রিন্টযোগ্য ইনভয়েস মডাল */}
+      {invoiceOrder && (
+        <InvoicePrint
+          order={invoiceOrder}
+          settings={settings}
+          onClose={() => setInvoiceOrder(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default function AdminOrdersPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 text-center text-sm text-gray-500">Loading...</div>
+      }
+    >
+      <AdminOrdersContent />
+    </Suspense>
+  );
+}

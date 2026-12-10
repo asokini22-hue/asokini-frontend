@@ -1,0 +1,118 @@
+.flash-sale-backdrop {
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 4% 105%, #ffaf59 0%, transparent 48%),
+    radial-gradient(ellipse at 98% 4%, #ffd398 0%, transparent 46%),
+    linear-gradient(125deg, #fff1dd, #fff8f1 48%, #ffe5c9);
+}
+
+.flash-sale-backdrop::before,
+.flash-sale-backdrop::after {
+  position: absolute;
+  z-index: -1;
+  width: 42%;
+  height: 6.5rem;
+  border-radius: 50%;
+  pointer-events: none;
+  content: "";
+}
+
+.flash-sale-backdrop::before {
+  bottom: -4rem;
+  left: -6%;
+  transform: rotate(9deg);
+  background: linear-gradient(105deg, #ff7d38, #ffd064);
+  box-shadow: 0 -0.8rem #ffb94590, 0 -1.6rem #ffd49475;
+}
+
+.flash-sale-backdrop::after {
+  right: -9%;
+  bottom: -4.25rem;
+  transform: rotate(-17deg);
+  background: linear-gradient(100deg, #ffd79b, #ff945f);
+  box-shadow: 0 -0.9rem #ffbc7285;
+}
+
+.flash-sale-bolt {
+  top: 25%;
+  left: -1.1rem;
+  width: 5.4rem;
+  height: 7.5rem;
+  transform: rotate(9deg);
+  fill: #ffc74e;
+  stroke: #ffa622;
+  stroke-width: 1.15;
+  filter: drop-shadow(0 0.4rem 0.35rem #ef870045);
+}
+
+.flash-sale-rail {
+  position: relative;
+  justify-content: safe center;
+  scroll-padding-inline: var(--inset);
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-inline: contain;
+}
+
+.flash-sale-arrow {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid #fed7aa;
+  border-radius: 50%;
+  background: #fffaf5;
+  color: #c2410c;
+  box-shadow: 0 3px 10px #c2410c26;
+  cursor: pointer;
+}
+
+.flash-sale-arrow:hover:not(:disabled) {
+  background: #ffedd5;
+}
+
+.flash-sale-arrow:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.flash-sale-seal {
+  position: relative;
+  isolation: isolate;
+  transform: rotate(-9deg);
+  border: 4px solid #f65b43;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #e9231e, #a70f13 85%);
+  box-shadow: 0 0 0 2px #fff2df, 0 0.65rem 1.25rem #b32b124a;
+}
+
+.flash-sale-seal::before {
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  border: 1px dashed #ffded4;
+  border-radius: inherit;
+  content: "";
+}
+
+.flash-sale-seal::after {
+  position: absolute;
+  right: 4%;
+  bottom: -1.15rem;
+  left: 4%;
+  z-index: -1;
+  height: 0.65rem;
+  transform: rotate(9deg);
+  border-radius: 50%;
+  background: #b0421750;
+  filter: blur(0.3rem);
+  content: "";
+}
+
+@media (min-width: 40rem) {
+  .flash-sale-arrow {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    translate: 0 -50%;
+  }
+}

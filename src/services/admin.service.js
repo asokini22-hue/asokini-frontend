@@ -1,0 +1,57 @@
+import apiClient from "./apiClient";
+
+const multipartConfig = {
+  headers: { "Content-Type": "multipart/form-data" },
+};
+
+// অথেনটিকেশন
+export const adminLogin = (credentials) => apiClient.post("/auth/login", credentials);
+export const adminLogout = () => apiClient.post("/auth/logout");
+export const getAdminMe = () => apiClient.get("/auth/me");
+
+// ড্যাশবোর্ড অ্যানালিটিক্স
+export const getAdminDashboard = () => apiClient.get("/admin/dashboard");
+
+// প্রোডাক্ট ম্যানেজমেন্ট (Cloudinary ছবি আপলোডের জন্য FormData সাপোর্টসহ)
+export const createAdminProduct = (formData) =>
+  apiClient.post("/admin/products", formData, multipartConfig);
+export const getAdminProduct = (id) => apiClient.get(`/admin/products/${id}`);
+export const updateAdminProduct = (id, formData) =>
+  apiClient.patch(`/admin/products/${id}`, formData, multipartConfig);
+export const uploadAdminProductImage = (formData) =>
+  apiClient.post("/admin/products/upload-image", formData, multipartConfig);
+export const reorderAdminProducts = (items) =>
+  apiClient.patch("/admin/products/reorder", { items });
+export const deleteAdminProduct = (id) =>
+  apiClient.delete(`/admin/products/${id}`);
+
+// অর্ডার ম্যানেজমেন্ট ও স্টক ট্রানজেকশন
+export const getAdminOrders = (params = {}) =>
+  apiClient.get("/admin/orders", { params });
+export const confirmAdminOrder = (id) =>
+  apiClient.patch(`/admin/orders/${id}/confirm`);
+export const updateAdminOrderStatus = (id, payload) =>
+  apiClient.patch(`/admin/orders/${id}/status`, payload);
+
+// ক্যাটাগরি ম্যানেজমেন্ট
+export const createAdminCategory = (data) => apiClient.post("/admin/categories", data);
+export const updateAdminCategory = (id, data) =>
+  apiClient.patch(`/admin/categories/${id}`, data);
+export const deleteAdminCategory = (id) =>
+  apiClient.delete(`/admin/categories/${id}`);
+
+// ব্যানার ম্যানেজমেন্ট
+export const createAdminBanner = (formData) =>
+  apiClient.post("/admin/banners", formData, multipartConfig);
+export const updateAdminBanner = (id, data) =>
+  apiClient.patch(`/admin/banners/${id}`, data);
+export const deleteAdminBanner = (id) =>
+  apiClient.delete(`/admin/banners/${id}`);
+
+// কাস্টম পেজ (Privacy Policy, Terms)
+export const createAdminPage = (data) => apiClient.post("/admin/pages", data);
+export const updateAdminPage = (id, data) => apiClient.patch(`/admin/pages/${id}`, data);
+export const deleteAdminPage = (id) => apiClient.delete(`/admin/pages/${id}`);
+
+// গ্লোবাল সাইট, পপআপ ও Meta Pixel সেটিংস
+export const updateAdminSettings = (data) => apiClient.put("/admin/settings", data);

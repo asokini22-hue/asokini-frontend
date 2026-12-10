@@ -1,0 +1,360 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Save, Loader2, Globe, Bell, BarChart3 } from "lucide-react";
+import { useSettings } from "@/hooks/useSettings";
+import { updateAdminSettings } from "@/services/admin.service";
+import { useLanguage } from "@/components/shared/LanguageProvider";
+
+export default function AdminSettingsPage() {
+  const queryClient = useQueryClient();
+  const { t } = useLanguage();
+  const { data, isLoading } = useSettings();
+
+  const [form, setForm] = useState({
+    siteName: "asokini.com",
+    logoUrl: "",
+    phone: "",
+    whatsapp: "",
+    messengerUrl: "",
+    announcementText: "",
+    deliveryChargeDhaka: 60,
+    deliveryChargeOutside: 120,
+    popupEnabled: true,
+    popupIntervalMinSec: 15,
+    popupIntervalMaxSec: 20,
+    popupDurationSec: 5,
+    pixelEnabled: false,
+    pixelId: "",
+    purchaseEventOn: "ORDER_CREATED",
+  });
+
+  useEffect(() => {
+    const s = data?.data;
+    if (!s) return;
+    setForm({
+      siteName: s.siteName || "asokini.com",
+      logoUrl: s.logoUrl || "",
+      phone: s.phone || "",
+      whatsapp: s.whatsapp || "",
+      messengerUrl: s.messengerUrl || "",
+      announcementText: s.announcementText || "",
+      deliveryChargeDhaka: s.deliveryChargeDhaka ?? 60,
+      deliveryChargeOutside: s.deliveryChargeOutside ?? 120,
+      popupEnabled: s.popupEnabled !== false,
+      popupIntervalMinSec: s.popupIntervalMinSec ?? 15,
+      popupIntervalMaxSec: s.popupIntervalMaxSec ?? 20,
+      popupDurationSec: s.popupDurationSec ?? 5,
+      pixelEnabled: Boolean(s.pixelEnabled),
+      pixelId: s.pixelId || "",
+      purchaseEventOn: s.purchaseEventOn || "ORDER_CREATED",
+    });
+  }, [data]);
+
+  const saveMutation = useMutation({
+    mutationFn: (payload) => updateAdminSettings(payload),
+    onSuccess: () => {
+      toast.success(t("সাইট সেটিংস সফলভাবে আপডেট হয়েছে!", "Site settings updated successfully!"));
+      queryClient.invalidateQueries({ queryKey: ["site-settings"] });
+    },
+    onError: (err) => toast.error(err?.message || t("সেটিংস সেভ করতে সমস্যা হয়েছে।", "Could not save settings.")),
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    saveMutation.mutate({
+      ...form,
+      deliveryChargeDhaka: Number(form.deliveryChargeDhaka) || 0,
+      deliveryChargeOutside: Number(form.deliveryChargeOutside) || 0,
+      popupIntervalMinSec: Number(form.popupIntervalMinSec) || 15,
+      popupIntervalMaxSec: Number(form.popupIntervalMaxSec) || 20,
+      popupDurationSec: Number(form.popupDurationSec) || 5,
+    });
+  };
+
+  if (isLoading) {
+    return <div className="p-8 text-center text-sm text-gray-500">{t("সেটিংস লোড হচ্ছে...", "Loading settings...")}</div>;
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6 max-w-4xl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
+            {t("গ্লোবাল সাইট ও পপআপ সেটিংস", "Global site and popup settings")}
+          </h1>
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+            {t("স্টোরের যোগাযোগ, ডেলিভারি চার্জ, লাইভ সেলস পপআপ ও Meta Pixel কনফিগার করুন", "Configure store contact details, delivery charges, sales popups, and Meta Pixel.")}
+          </p>
+        </div>
+
+        <button
+          type="submit"
+          disabled={saveMutation.isPending}
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 text-white text-sm font-bold rounded-xl shadow-xs"
+        >
+          {saveMutation.isPending ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Save className="w-4 h-4" />
+          )}
+          <span>{t("সেভ করুন", "Save settings")}</span>
+        </button>
+      </div>
+
+      {/* ১. সাধারণ তথ্য ও ডেলিভারি চার্জ */}
+      <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 pb-2 border-b border-gray-100">
+          <Globe className="w-4 h-4 text-orange-600" />
+          <h2 className="font-bold text-gray-900 text-sm sm:text-base">
+            {t("সাধারণ তথ্য ও ডেলিভারি চার্জ", "General information and delivery charges")}
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              {t("সাইটের নাম", "Site name")}
+            </label>
+            <input
+              type="text"
+              value={form.siteName}
+              onChange={(e) => setForm({ ...form, siteName: e.target.value })}
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              {t("লোগো URL (Cloudinary)", "Logo URL (Cloudinary)")}
+            </label>
+            <input
+              type="url"
+              value={form.logoUrl}
+              onChange={(e) => setForm({ ...form, logoUrl: e.target.value })}
+              placeholder="https://res.cloudinary.com/..."
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              {t("হটলাইন ফোন নম্বর", "Hotline phone number")}
+            </label>
+            <input
+              type="text"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              placeholder="017XXXXXXXX"
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              WhatsApp নম্বর
+            </label>
+            <input
+              type="text"
+              value={form.whatsapp}
+              onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
+              placeholder="017XXXXXXXX"
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              Messenger লিংক
+            </label>
+            <input
+              type="url"
+              value={form.messengerUrl}
+              onChange={(e) => setForm({ ...form, messengerUrl: e.target.value })}
+              placeholder="https://m.me/yourpage"
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              {t("অ্যানাউন্সমেন্ট বার টেক্সট", "Announcement bar text")}
+            </label>
+            <input
+              type="text"
+              value={form.announcementText}
+              onChange={(e) => setForm({ ...form, announcementText: e.target.value })}
+              placeholder={t("সারা বাংলাদেশে ক্যাশ অন ডেলিভারি! অর্ডার করতে কল করুন...", "Cash on delivery across Bangladesh! Call to order...")}
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              {t("ঢাকার ভেতরে ডেলিভারি চার্জ (৳)", "Delivery charge inside Dhaka (৳)")}
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={form.deliveryChargeDhaka}
+              onChange={(e) =>
+                setForm({ ...form, deliveryChargeDhaka: e.target.value })
+              }
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              {t("ঢাকার বাইরে ডেলিভারি চার্জ (৳)", "Delivery charge outside Dhaka (৳)")}
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={form.deliveryChargeOutside}
+              onChange={(e) =>
+                setForm({ ...form, deliveryChargeOutside: e.target.value })
+              }
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* ২. Recent Sales Notification Popup */}
+      <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-4">
+        <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+          <div className="flex items-center gap-2">
+            <Bell className="w-4 h-4 text-emerald-600" />
+            <h2 className="font-bold text-gray-900 text-sm sm:text-base">
+              Recent Sales Notification Popup
+            </h2>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-gray-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={form.popupEnabled}
+              onChange={(e) => setForm({ ...form, popupEnabled: e.target.checked })}
+              className="accent-orange-600 w-4 h-4"
+            />
+            <span>{t("পপআপ চালু রাখুন", "Enable popup")}</span>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              {t("সর্বনিম্ন বিরতি (সেকেন্ড)", "Minimum interval (seconds)")}
+            </label>
+            <input
+              type="number"
+              min="5"
+              value={form.popupIntervalMinSec}
+              onChange={(e) =>
+                setForm({ ...form, popupIntervalMinSec: e.target.value })
+              }
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              {t("সর্বোচ্চ বিরতি (সেকেন্ড)", "Maximum interval (seconds)")}
+            </label>
+            <input
+              type="number"
+              min="5"
+              value={form.popupIntervalMaxSec}
+              onChange={(e) =>
+                setForm({ ...form, popupIntervalMaxSec: e.target.value })
+              }
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              {t("কতক্ষণ দেখাবে (সেকেন্ড)", "Display duration (seconds)")}
+            </label>
+            <input
+              type="number"
+              min="2"
+              value={form.popupDurationSec}
+              onChange={(e) =>
+                setForm({ ...form, popupDurationSec: e.target.value })
+              }
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* ৩. Meta Pixel ও Conversions API */}
+      <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-4">
+        <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-blue-600" />
+            <h2 className="font-bold text-gray-900 text-sm sm:text-base">
+              Meta Pixel & Conversions API
+            </h2>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-gray-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={form.pixelEnabled}
+              onChange={(e) => setForm({ ...form, pixelEnabled: e.target.checked })}
+              className="accent-orange-600 w-4 h-4"
+            />
+            <span>{t("Pixel চালু রাখুন", "Enable Pixel")}</span>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              Meta Pixel ID
+            </label>
+            <input
+              type="text"
+              value={form.pixelId}
+              onChange={(e) => setForm({ ...form, pixelId: e.target.value })}
+              placeholder="যেমন: 123456789012345"
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              {t("Purchase ইভেন্ট কখন যাবে?", "When should the Purchase event fire?")}
+            </label>
+            <select
+              value={form.purchaseEventOn}
+              onChange={(e) => setForm({ ...form, purchaseEventOn: e.target.value })}
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 bg-white text-sm focus:outline-none focus:border-orange-500"
+            >
+              <option value="ORDER_CREATED">
+                {t("অর্ডার তৈরির সাথে সাথে (ORDER_CREATED)", "When the order is created (ORDER_CREATED)")}
+              </option>
+              <option value="ORDER_CONFIRMED">
+                {t("অ্যাডমিন কনফার্ম করার পর (ORDER_CONFIRMED — COD-র জন্য সেরা)", "After admin confirmation (ORDER_CONFIRMED — recommended for COD)")}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <p className="text-xs text-gray-500 bg-blue-50/70 border border-blue-100 rounded-xl p-3">
+          {t(
+            "নিরাপত্তার জন্য Meta Conversions API Access Token এখানে রাখা হয়নি—এটি সরাসরি ব্যাকএন্ড সার্ভারের",
+            "For security, the Meta Conversions API access token is not stored here. Set it in the backend server's"
+          )}{" "}
+          <code>.env</code>{" "}
+          {t("ফাইলে", "file as")} (<code>META_CAPI_ACCESS_TOKEN</code>).
+        </p>
+      </section>
+    </form>
+  );
+}
