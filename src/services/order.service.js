@@ -12,5 +12,5 @@ export async function getLiveRecentOrders() {
 
 // অর্ডার নম্বর ও ফোন নম্বর দিয়ে নিরাপদ ট্র্যাকিং
 export async function trackOrder({ orderNumber, phone }) {
-  return apiClient.post("/orders/track", { orderNumber, phone });
+  return apiClient.post("/orders/track", { orderNumber, phone }, { withCredentials: false });
 }

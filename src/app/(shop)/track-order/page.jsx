@@ -14,8 +14,7 @@ import {
 import { getOrderHistory, removeOrderFromHistory } from "@/lib/orderHistory";
 import { toBanglaDigits } from "@/lib/utils";
 import { useLanguage } from "@/components/shared/LanguageProvider";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+import { trackOrder } from "@/services/order.service";
 
 const STATUS_MAP = {
   PENDING: { label: "পেন্ডিং (অপেক্ষমাণ)", englishLabel: "Pending", color: "bg-amber-100 text-amber-800", icon: Clock },
@@ -48,23 +47,19 @@ export default function TrackOrderPage() {
     setLoading(true);
 
     try {
-      const res = await fetch(`${API_BASE}/orders/track`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderNumber: targetOrderNo.trim(),
-          phone: targetPhone.trim(),
-        }),
+      const result = await trackOrder({
+        orderNumber: targetOrderNo.trim(),
+        phone: targetPhone.trim(),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.message || t("অর্ডার খুঁজে পাওয়া যায়নি।", "Order not found."));
+      if (!result?.success) {
+        setError(result?.message || t("অর্ডার খুঁজে পাওয়া যায়নি।", "Order not found."));
+        return;
       }
 
-      setTrackedOrder(json.data);
+      setTrackedOrder(result.data);
     } catch (err) {
-      setError(err.message || t("অর্ডার ট্র্যাক করতে সমস্যা হয়েছে।", "Could not track the order."));
+      setError((err.status && err.message) || t("অর্ডার ট্র্যাক করতে সমস্যা হয়েছে।", "Could not track the order."));
     } finally {
       setLoading(false);
     }
