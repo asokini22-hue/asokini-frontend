@@ -1,7 +1,6 @@
 import axios from "axios";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
-
+const API_BASE_URL = "https://api.asokini.com/api";
 // ১. ক্লায়েন্ট-সাইড Axios ইনস্ট্যান্স (কুকি ও মিউটেশনের জন্য)
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
