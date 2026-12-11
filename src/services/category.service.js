@@ -1,17 +1,9 @@
-import apiClient from "./apiClient";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+import apiClient, { serverFetch } from "./apiClient";
 
 // সার্ভার কম্পোনেন্টের জন্য ক্যাশ-ফ্রি (Live) ফেচ হেল্পার
 async function fetchFresh(endpoint, fallback = null) {
-  try {
-    const res = await fetch(`${API_BASE}${endpoint}`, { cache: "no-store" });
-    if (!res.ok) return fallback;
-    const json = await res.json();
-    return json?.data ?? fallback;
-  } catch {
-    return fallback;
-  }
+  const data = await serverFetch(endpoint, { revalidate: 0 });
+  return data ?? fallback;
 }
 
 // ক্যাটাগরি
