@@ -307,6 +307,21 @@ function makeSlug(text) {
     .replace(/^-+|-+$/g, "");
 }
 
+function appendLandingImages(section, urls) {
+  const { content } = section;
+  const currentImages = Array.isArray(content.images)
+    ? content.images
+    : content.imageUrl ? [content.imageUrl] : [];
+
+  if (section.type === "GALLERY") {
+    const images = [...currentImages, ...urls.map((url) => ({ url, caption: "" }))];
+    return { ...section, content: { ...content, images } };
+  }
+
+  const images = [...currentImages, ...urls].slice(0, 4);
+  return { ...section, content: { ...content, images, imageUrl: images[0] || "" } };
+}
+
 // Hero ও Gallery ছবিও প্রোডাক্ট ছবির মতো authenticated admin endpoint দিয়ে আপলোড হবে।
 async function uploadProductLandingImage(file) {
   const formData = new FormData();
@@ -377,15 +392,27 @@ export default function ProductForm({ initialData = null }) {
   );
   const nextVariantKey = useRef(0);
 
-  const [landingSections, setLandingSections] = useState(
-    (initialData?.landingSections || []).map((s) => ({
-      type: s.type,
-      isVisible: s.isVisible !== false,
-      content: s.content || {},
-    }))
+  const [landingSections, setLandingSections] = useState(() =>
+    (initialData?.landingSections || []).map((section, index) => {
+      const content = section.content ?? section.data ?? {};
+      return {
+        key: `saved-${index}`,
+        type: section.type,
+        isVisible: section.isVisible !== false && section.visible !== false,
+        content: section.type === "GALLERY" && !Array.isArray(content.images)
+          ? {
+              ...content,
+              images: (Array.isArray(content.items) ? content.items : []).map((item) =>
+                typeof item === "string" ? item : { ...item, url: item?.image || item?.url }
+              ),
+            }
+          : content,
+      };
+    })
   );
+  const nextBlockKey = useRef(0);
 
-  const [uploadingBlockIdx, setUploadingBlockIdx] = useState(null);
+  const [uploadingBlockKey, setUploadingBlockKey] = useState(null);
   const [urlDrafts, setUrlDrafts] = useState({});
 
   const saveMutation = useMutation({
@@ -475,8 +502,15 @@ export default function ProductForm({ initialData = null }) {
   };
 
   // ল্যান্ডিং সেকশন হেল্পার
-  const addBlock = (key) =>
-    setLandingSections((prev) => [...prev, createEmptyBlock(key, form.name)]);
+  const createBlock = (type) => ({
+    ...createEmptyBlock(type, form.name),
+    key: `new-${nextBlockKey.current++}`,
+  });
+
+  const addBlock = (type) => {
+    const block = createBlock(type);
+    setLandingSections((prev) => [...prev, block]);
+  };
 
   const loadFullPreset = () => {
     if (
@@ -487,7 +521,7 @@ export default function ProductForm({ initialData = null }) {
     ) {
       return;
     }
-    setLandingSections(FULL_PRESET_KEYS.map((k) => createEmptyBlock(k, form.name)));
+    setLandingSections(FULL_PRESET_KEYS.map(createBlock));
     setForm((prev) => ({ ...prev, landingEnabled: true }));
     toast.success("ফুল ১৩-সেকশন Preset লোড হয়েছে! এখন টেক্সট ও ছবি বসান।");
   };
@@ -531,11 +565,11 @@ export default function ProductForm({ initialData = null }) {
   };
 
   // Hero (সর্বোচ্চ ৪টি) ও Gallery-র জন্য Cloudinary মাল্টি-আপলোড
-  const handleBlockImagesUpload = async (idx, files, isGallery = false) => {
+  const handleBlockImagesUpload = async (blockKey, files) => {
     const fileList = Array.from(files || []);
-    if (fileList.length === 0) return;
+    if (fileList.length === 0 || uploadingBlockKey !== null) return;
 
-    setUploadingBlockIdx(idx);
+    setUploadingBlockKey(blockKey);
     try {
       const urls = [];
       for (const file of fileList) {
@@ -543,32 +577,24 @@ export default function ProductForm({ initialData = null }) {
         if (url) urls.push(url);
       }
 
-      const sec = landingSections[idx];
-      if (!sec) return;
-
-      if (isGallery) {
-        const prev = Array.isArray(sec.content.images) ? sec.content.images : [];
-        const appended = urls.map((url) => ({ url, caption: "" }));
-        updateBlockContent(idx, { ...sec.content, images: [...prev, ...appended] });
-      } else {
-        const prev = Array.isArray(sec.content.images)
-          ? sec.content.images
-          : sec.content.imageUrl
-          ? [sec.content.imageUrl]
-          : [];
-        const nextImages = [...prev, ...urls].slice(0, 4);
-        updateBlockContent(idx, {
-          ...sec.content,
-          images: nextImages,
-          imageUrl: nextImages[0] || "",
-        });
-      }
+      setLandingSections((prev) => prev.map((section) =>
+        section.key === blockKey ? appendLandingImages(section, urls) : section
+      ));
       toast.success(`${urls.length}টি ছবি সফলভাবে আপলোড হয়েছে।`);
     } catch (err) {
       toast.error(err?.message || "ছবি আপলোড করতে সমস্যা হয়েছে।");
     } finally {
-      setUploadingBlockIdx(null);
+      setUploadingBlockKey(null);
     }
+  };
+
+  const addBlockImageUrl = (section) => {
+    const url = (urlDrafts[section.key] || "").trim();
+    if (!url) return;
+    setLandingSections((prev) => prev.map((block) =>
+      block.key === section.key ? appendLandingImages(block, [url]) : block
+    ));
+    setUrlDrafts((prev) => ({ ...prev, [section.key]: "" }));
   };
 
   const getBlockDisplayName = (sec) => {
@@ -586,7 +612,7 @@ export default function ProductForm({ initialData = null }) {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    if (uploadingProductImages > 0) {
+    if (uploadingProductImages > 0 || uploadingBlockKey !== null) {
       toast.error("ছবি আপলোড শেষ হলে প্রোডাক্ট সেভ করুন।");
       return;
     }
@@ -659,12 +685,11 @@ export default function ProductForm({ initialData = null }) {
       });
     }
 
-    const formattedSections = landingSections.map((sec, idx) => ({
-      type: sec.type,
-      content: sec.content,
-      sortOrder: idx,
-      isVisible: sec.isVisible !== false,
-    }));
+    const formattedSections = landingSections.map((section, sortOrder) => {
+      const url = (urlDrafts[section.key] || "").trim();
+      const { type, content, isVisible } = url ? appendLandingImages(section, [url]) : section;
+      return { type, content, sortOrder, isVisible };
+    });
 
     const formData = new FormData();
     formData.append("name", form.name.trim());
@@ -722,10 +747,10 @@ export default function ProductForm({ initialData = null }) {
 
           <button
             type="submit"
-            disabled={saveMutation.isPending || uploadingProductImages > 0}
+            disabled={saveMutation.isPending || uploadingProductImages > 0 || uploadingBlockKey !== null}
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 text-white text-sm font-bold rounded-xl shadow-xs cursor-pointer"
           >
-            {saveMutation.isPending || uploadingProductImages > 0 ? (
+            {saveMutation.isPending || uploadingProductImages > 0 || uploadingBlockKey !== null ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
               <Save className="w-4 h-4" />
@@ -1183,7 +1208,7 @@ export default function ProductForm({ initialData = null }) {
               <div className="space-y-4">
                 {landingSections.map((sec, idx) => {
                   const isHidden = sec.isVisible === false;
-                  const isUploading = uploadingBlockIdx === idx;
+                  const isUploading = uploadingBlockKey === sec.key;
                   const heroImages = Array.isArray(sec.content?.images)
                     ? sec.content.images
                     : sec.content?.imageUrl
@@ -1192,7 +1217,7 @@ export default function ProductForm({ initialData = null }) {
 
                   return (
                     <div
-                      key={idx}
+                      key={sec.key}
                       className={`rounded-xl border p-4 space-y-3 transition-opacity ${
                         isHidden
                           ? "border-gray-200 bg-gray-100/70 opacity-65"
@@ -1430,10 +1455,10 @@ export default function ProductForm({ initialData = null }) {
                                     type="file"
                                     accept="image/*"
                                     multiple
-                                    disabled={isUploading}
+                                      disabled={uploadingBlockKey !== null}
                                     className="hidden"
                                     onChange={(e) => {
-                                      handleBlockImagesUpload(idx, e.target.files, false);
+                                      handleBlockImagesUpload(sec.key, e.target.files);
                                       e.target.value = "";
                                     }}
                                   />
@@ -1445,11 +1470,11 @@ export default function ProductForm({ initialData = null }) {
                               <div className="flex gap-2">
                                 <input
                                   type="url"
-                                  value={urlDrafts[`hero_${idx}`] || ""}
+                                  value={urlDrafts[sec.key] || ""}
                                   onChange={(e) =>
                                     setUrlDrafts((prev) => ({
                                       ...prev,
-                                      [`hero_${idx}`]: e.target.value,
+                                      [sec.key]: e.target.value,
                                     }))
                                   }
                                   placeholder="অথবা Cloudinary ছবির URL পেস্ট করে যোগ করুন"
@@ -1457,17 +1482,7 @@ export default function ProductForm({ initialData = null }) {
                                 />
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    const u = (urlDrafts[`hero_${idx}`] || "").trim();
-                                    if (!u) return;
-                                    const nextImages = [...heroImages, u].slice(0, 4);
-                                    updateBlockContent(idx, {
-                                      ...sec.content,
-                                      images: nextImages,
-                                      imageUrl: nextImages[0] || "",
-                                    });
-                                    setUrlDrafts((prev) => ({ ...prev, [`hero_${idx}`]: "" }));
-                                  }}
+                                  onClick={() => addBlockImageUrl(sec)}
                                   className="px-3 h-9 rounded-lg bg-gray-900 text-white text-xs font-semibold cursor-pointer"
                                 >
                                   যোগ করুন
@@ -1523,7 +1538,7 @@ export default function ProductForm({ initialData = null }) {
                               className="sm:col-span-2 h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs"
                             />
                             <select
-                              value={sec.content.variant || "product"}
+                              value={sec.content.variant === "use_cases" ? "use_cases" : "product"}
                               onChange={(e) =>
                                 updateBlockContent(idx, {
                                   ...sec.content,
@@ -1553,10 +1568,10 @@ export default function ProductForm({ initialData = null }) {
                                   type="file"
                                   accept="image/*"
                                   multiple
-                                  disabled={isUploading}
+                                  disabled={uploadingBlockKey !== null}
                                   className="hidden"
                                   onChange={(e) => {
-                                    handleBlockImagesUpload(idx, e.target.files, true);
+                                    handleBlockImagesUpload(sec.key, e.target.files);
                                     e.target.value = "";
                                   }}
                                 />
@@ -1566,11 +1581,11 @@ export default function ProductForm({ initialData = null }) {
                             <div className="flex gap-2">
                               <input
                                 type="url"
-                                value={urlDrafts[`gal_${idx}`] || ""}
+                                value={urlDrafts[sec.key] || ""}
                                 onChange={(e) =>
                                   setUrlDrafts((prev) => ({
                                     ...prev,
-                                    [`gal_${idx}`]: e.target.value,
+                                    [sec.key]: e.target.value,
                                   }))
                                 }
                                 placeholder="অথবা ছবির URL পেস্ট করুন"
@@ -1578,18 +1593,7 @@ export default function ProductForm({ initialData = null }) {
                               />
                               <button
                                 type="button"
-                                onClick={() => {
-                                  const u = (urlDrafts[`gal_${idx}`] || "").trim();
-                                  if (!u) return;
-                                  updateBlockContent(idx, {
-                                    ...sec.content,
-                                    images: [
-                                      ...(sec.content.images || []),
-                                      { url: u, caption: "" },
-                                    ],
-                                  });
-                                  setUrlDrafts((prev) => ({ ...prev, [`gal_${idx}`]: "" }));
-                                }}
+                                onClick={() => addBlockImageUrl(sec)}
                                 className="px-3 h-9 rounded-lg bg-gray-900 text-white text-xs font-semibold cursor-pointer"
                               >
                                 যোগ করুন
@@ -1853,11 +1857,12 @@ export default function ProductForm({ initialData = null }) {
                               className="sm:col-span-2 h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs"
                             />
                             <select
-                              value={sec.content.layout || "list"}
+                              value={sec.content.layout || sec.content.variant || "list"}
                               onChange={(e) =>
                                 updateBlockContent(idx, {
                                   ...sec.content,
                                   layout: e.target.value,
+                                  variant: e.target.value,
                                 })
                               }
                               className="h-9 px-2.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold"
@@ -2198,7 +2203,7 @@ export default function ProductForm({ initialData = null }) {
                       {sec.type === "RICH_TEXT" && (
                         <TiptapEditor
                           value={sec.content.html || ""}
-                          onChange={(html) => updateBlockContent(idx, { html })}
+                          onChange={(html) => updateBlockContent(idx, { ...sec.content, html })}
                         />
                       )}
 

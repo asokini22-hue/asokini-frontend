@@ -37,18 +37,12 @@ function renderSection(section, index, productId) {
       return <TrustBarBlock key={key} content={content} />;
 
     case "HERO": {
-      const firstImage = Array.isArray(content.images) ? content.images[0] : null;
-      const imageUrl =
-        content.imageUrl ||
-        (typeof firstImage === "string" ? firstImage : firstImage?.url);
-
       return (
         <HeroBlock
           key={key}
           content={{
             ...content,
-            imageUrl,
-            ctaText: content.ctaText || content.buttonText,
+            ctaText: content.ctaText ?? content.buttonText,
           }}
           priority={index === 0}
         />
@@ -56,17 +50,17 @@ function renderSection(section, index, productId) {
     }
 
     case "GALLERY": {
-      const sourceItems = Array.isArray(content.items)
-        ? content.items
-        : Array.isArray(content.images)
+      const sourceItems = Array.isArray(content.images)
         ? content.images
+        : Array.isArray(content.items)
+        ? content.items
         : [];
       const items = sourceItems
         .map((item) => ({
           image:
             typeof item === "string"
               ? item
-              : item?.image || item?.url,
+              : item?.url || item?.image,
           caption: item?.caption,
         }))
         .filter((item) => item.image);
@@ -87,8 +81,8 @@ function renderSection(section, index, productId) {
         : [];
       const items = sourceItems.map((item, itemIndex) => ({
         label: item.label || `বৈশিষ্ট্য ${itemIndex + 1}`,
-        ours: item.ours || item.left,
-        others: item.others || item.right,
+        ours: item.ours ?? item.left,
+        others: item.others ?? item.right,
       }));
 
       return (
@@ -96,8 +90,8 @@ function renderSection(section, index, productId) {
           key={key}
           content={{
             ...content,
-            ourLabel: content.ourLabel || content.leftTitle,
-            otherLabel: content.otherLabel || content.rightTitle,
+            ourLabel: content.ourLabel ?? content.leftTitle,
+            otherLabel: content.otherLabel ?? content.rightTitle,
             items,
           }}
         />
@@ -110,8 +104,8 @@ function renderSection(section, index, productId) {
           key={key}
           content={{
             ...content,
-            note: content.note || content.highlightText,
-            ctaText: content.ctaText || content.buttonText,
+            note: content.note ?? content.highlightText,
+            ctaText: content.ctaText ?? content.buttonText,
           }}
         />
       );
@@ -127,7 +121,7 @@ function renderSection(section, index, productId) {
             items: (Array.isArray(content.items) ? content.items : []).map(
               (item) => ({
                 ...item,
-                text: item.text || item.description,
+                text: item.text ?? item.description,
               })
             ),
           }}
@@ -143,7 +137,7 @@ function renderSection(section, index, productId) {
             items: (Array.isArray(content.items) ? content.items : []).map(
               (item) => ({
                 ...item,
-                text: item.text || item.description,
+                text: item.text ?? item.description,
               })
             ),
           }}
@@ -166,8 +160,8 @@ function renderSection(section, index, productId) {
       const items = (Array.isArray(content.items) ? content.items : []).map(
         (item) => ({
           ...item,
-          q: item.q || item.question,
-          a: item.a || item.answer,
+          q: item.q ?? item.question,
+          a: item.a ?? item.answer,
         })
       );
 

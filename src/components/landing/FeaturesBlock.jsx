@@ -6,6 +6,7 @@ export default function FeaturesBlock({
   title = "কেন এই পণ্যটি আপনার জন্য সেরা?",
 }) {
   const items = Array.isArray(content?.items) ? content.items : [];
+  const isList = (content.layout ?? content.variant) === "list";
   const theme = getSectionStyleProps(content);
 
   if (items.length === 0) return null;
@@ -19,7 +20,7 @@ export default function FeaturesBlock({
         {title}
       </h3>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className={`grid grid-cols-1 gap-4 ${isList ? "" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
         {items.map((item, idx) => (
           <div
             key={idx}

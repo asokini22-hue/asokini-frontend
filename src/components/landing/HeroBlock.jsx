@@ -7,6 +7,10 @@ import { getSectionStyleProps } from "@/lib/sectionThemes";
 
 export default function HeroBlock({ content = {}, priority = false }) {
   const { title, subtitle, imageUrl } = content;
+  const images = Array.isArray(content.images)
+    ? content.images.map((image) => typeof image === "string" ? image : image?.url).filter(Boolean)
+    : [];
+  const bannerImages = images.length ? images : imageUrl ? [imageUrl] : [];
   const theme = getSectionStyleProps(content);
 
   return (
@@ -26,18 +30,18 @@ export default function HeroBlock({ content = {}, priority = false }) {
         </p>
       )}
 
-      {imageUrl && (
-        <div className="relative w-full max-w-3xl mx-auto aspect-video rounded-xl overflow-hidden bg-gray-100 shadow-sm">
+      {bannerImages.map((url, index) => (
+        <div key={`${url}-${index}`} className="relative w-full max-w-3xl mx-auto aspect-video rounded-xl overflow-hidden bg-gray-100 shadow-sm">
           <Image
-            src={optimizeCloudinaryUrl(imageUrl, 1200)}
+            src={optimizeCloudinaryUrl(url, 1200)}
             alt={title || "প্রোডাক্ট ব্যানার"}
             fill
-            priority={priority}
+            priority={priority && index === 0}
             sizes="(max-width: 768px) 100vw, 768px"
             className="object-cover"
           />
         </div>
-      )}
+      ))}
 
       {content.ctaText && (
         <a

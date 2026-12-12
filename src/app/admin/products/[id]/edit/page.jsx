@@ -9,13 +9,14 @@ import ProductForm from "@/components/admin/ProductForm";
 export default function AdminEditProductPage() {
   const { id } = useParams();
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isFetchedAfterMount, isError } = useQuery({
     queryKey: ["admin-product", id],
     queryFn: () => getAdminProduct(id),
     enabled: !!id,
+    refetchOnMount: "always",
   });
 
-  if (isLoading) {
+  if (!isFetchedAfterMount) {
     return (
       <div className="p-12 flex items-center justify-center gap-2 text-sm text-gray-500">
         <Loader2 className="w-5 h-5 animate-spin text-orange-600" />
@@ -32,5 +33,5 @@ export default function AdminEditProductPage() {
     );
   }
 
-  return <ProductForm initialData={data.data} />;
+  return <ProductForm key={id} initialData={data.data} />;
 }

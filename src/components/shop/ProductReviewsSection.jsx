@@ -102,7 +102,7 @@ export default function ProductReviewsSection({ productId, themeContent = {} }) 
         <div className="flex items-center gap-2">
           <MessageSquare className="w-5 h-5 text-orange-600" />
           <h2 className="text-lg sm:text-xl font-bold">
-            {t("কাস্টমার রিভিউ", "Customer reviews")} (
+            {themeContent.title || t("কাস্টমার রিভিউ", "Customer reviews")} (
             {language === "en" ? reviews.length : toBanglaDigits(reviews.length)})
           </h2>
         </div>

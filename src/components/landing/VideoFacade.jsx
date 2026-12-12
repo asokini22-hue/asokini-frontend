@@ -26,6 +26,7 @@ export default function VideoFacade({ content = {} }) {
       className={`max-w-3xl mx-auto rounded-2xl border border-current/10 p-3 sm:p-4 ${theme.className}`}
       style={theme.style}
     >
+      {content.title && <h2 className="mb-3 text-center text-lg font-bold">{content.title}</h2>}
       <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black shadow-md">
         {playing ? (
           <iframe
