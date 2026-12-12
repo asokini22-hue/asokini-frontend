@@ -12,12 +12,18 @@ const anekBangla = Anek_Bangla({
 });
 
 export const metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://www.asokini.com"),
   title: {
     default: "asokini.com | নির্ভরযোগ্য অনলাইন শপ",
     template: "%s | asokini.com",
   },
   description:
     "সেরা মানের পণ্য এখন ঘরে বসেই ক্যাশ অন ডেলিভারিতে অর্ডার করুন asokini.com থেকে।",
+  openGraph: {
+    type: "website",
+    siteName: "Asokini",
+    images: [{ url: "/asokini-share.png", width: 1200, height: 630, alt: "Asokini" }],
+  },
 };
 
 export default function RootLayout({ children }) {
