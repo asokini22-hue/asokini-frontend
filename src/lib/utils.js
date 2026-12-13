@@ -1,6 +1,11 @@
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
+export const DEFAULT_DELIVERY_CHARGES = {
+  deliveryChargeDhaka: 70,
+  deliveryChargeOutside: 130,
+};
+
 // Shadcn UI ক্লাস মার্জার (মুছবেন না)
 export function cn(...inputs) {
   return twMerge(clsx(inputs));

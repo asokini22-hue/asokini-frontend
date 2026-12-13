@@ -4,14 +4,14 @@ import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import ShopClientExtras from "@/components/shared/ShopClientExtras";
 import LanguageToggle from "@/components/shared/LanguageToggle";
 import { getSettingsServer } from "@/services/category.service";
+import { DEFAULT_DELIVERY_CHARGES } from "@/lib/utils";
 
 const DEFAULT_SETTINGS = {
   siteName: "asokini.com",
   phone: "01339909035",
   whatsapp: "01339909035",
   messengerUrl: "https://m.me/asokini",
-  deliveryChargeDhaka: 60,
-  deliveryChargeOutside: 120,
+  ...DEFAULT_DELIVERY_CHARGES,
   popupEnabled: true,
 };
 

@@ -13,7 +13,7 @@ import {
   ChevronRight,
   Clock,
 } from "lucide-react";
-import { toBanglaDigits } from "@/lib/utils";
+import { DEFAULT_DELIVERY_CHARGES, toBanglaDigits } from "@/lib/utils";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 
 const TRUST_ITEMS = [
@@ -65,8 +65,8 @@ export default function Footer({ settings, setting }) {
   const phone = s.phone || "01339909035";
   const whatsappUrl = buildWhatsAppHref(s.whatsapp || phone);
   const messengerUrl = s.messengerUrl || null;
-  const dhakaCharge = s.deliveryChargeDhaka ?? 60;
-  const outsideCharge = s.deliveryChargeOutside ?? 120;
+  const dhakaCharge = s.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka;
+  const outsideCharge = s.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside;
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });

@@ -7,6 +7,7 @@ import { Save, Loader2, Globe, Bell, BarChart3 } from "lucide-react";
 import { useSettings } from "@/hooks/useSettings";
 import { updateAdminSettings } from "@/services/admin.service";
 import { useLanguage } from "@/components/shared/LanguageProvider";
+import { DEFAULT_DELIVERY_CHARGES } from "@/lib/utils";
 
 export default function AdminSettingsPage() {
   const queryClient = useQueryClient();
@@ -20,8 +21,7 @@ export default function AdminSettingsPage() {
     whatsapp: "",
     messengerUrl: "",
     announcementText: "",
-    deliveryChargeDhaka: 60,
-    deliveryChargeOutside: 120,
+    ...DEFAULT_DELIVERY_CHARGES,
     popupEnabled: true,
     popupIntervalMinSec: 15,
     popupIntervalMaxSec: 20,
@@ -41,8 +41,8 @@ export default function AdminSettingsPage() {
       whatsapp: s.whatsapp || "",
       messengerUrl: s.messengerUrl || "",
       announcementText: s.announcementText || "",
-      deliveryChargeDhaka: s.deliveryChargeDhaka ?? 60,
-      deliveryChargeOutside: s.deliveryChargeOutside ?? 120,
+      deliveryChargeDhaka: s.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka,
+      deliveryChargeOutside: s.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside,
       popupEnabled: s.popupEnabled !== false,
       popupIntervalMinSec: s.popupIntervalMinSec ?? 15,
       popupIntervalMaxSec: s.popupIntervalMaxSec ?? 20,

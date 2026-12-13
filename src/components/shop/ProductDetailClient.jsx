@@ -16,6 +16,7 @@ import ProductVariantPicker from "@/components/shop/ProductVariantPicker";
 import DeliveryEstimate from "@/components/shop/DeliveryEstimate";
 import VideoFacade from "@/components/landing/VideoFacade";
 import {
+  DEFAULT_DELIVERY_CHARGES,
   formatPrice,
   getDiscountPercent,
   getStockBadge,
@@ -432,9 +433,9 @@ export default function ProductDetailClient({
             <div className="flex items-center gap-2 bg-gray-50 p-3 rounded-xl">
               <Truck className="w-4 h-4 text-orange-600 shrink-0" />
               <span>
-                {t("ঢাকায়", "Dhaka")} {formatPrice(settings?.deliveryChargeDhaka ?? 60, language)},{" "}
+                {t("ঢাকায়", "Dhaka")} {formatPrice(settings?.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka, language)},{" "}
                 {t("ঢাকার বাইরে", "outside Dhaka")}{" "}
-                {formatPrice(settings?.deliveryChargeOutside ?? 120, language)}
+                {formatPrice(settings?.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside, language)}
               </span>
             </div>
             <div className="flex items-center gap-2 bg-gray-50 p-3 rounded-xl">

@@ -11,7 +11,7 @@ import { Loader2, ShieldCheck, Truck, CheckCircle2 } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
 import { createCodOrder } from "@/services/order.service";
 import { BD_DISTRICTS } from "@/lib/districts";
-import { formatPrice, toBanglaDigits, optimizeCloudinaryUrl } from "@/lib/utils";
+import { DEFAULT_DELIVERY_CHARGES, formatPrice, toBanglaDigits, optimizeCloudinaryUrl } from "@/lib/utils";
 import { generateEventId, getMetaCookies, trackEvent } from "@/lib/fbpixel";
 import { saveOrderToHistory } from "@/lib/orderHistory";
 import { useLanguage } from "@/components/shared/LanguageProvider";
@@ -103,8 +103,8 @@ export default function CheckoutForm({
   });
 
   const selectedDistrict = useWatch({ control, name: "district" });
-  const dhakaCharge = Number(settings?.deliveryChargeDhaka ?? 60);
-  const outsideCharge = Number(settings?.deliveryChargeOutside ?? 120);
+  const dhakaCharge = Number(settings?.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka);
+  const outsideCharge = Number(settings?.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside);
   const deliveryCharge =
     selectedDistrict === "ঢাকা" ? dhakaCharge : outsideCharge;
 
