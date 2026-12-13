@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShoppingCart, Zap, Plus, Minus, Truck, ShieldCheck } from "lucide-react";
+import { ShoppingCart, Zap, Plus, Minus, Truck, ShieldCheck, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import ProductLandingRenderer from "@/components/landing/ProductLandingRenderer";
@@ -41,13 +41,15 @@ export default function ProductDetailClient({
   const images = product?.images?.length
     ? [...product.images].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
     : [{ url: "/placeholder.png" }];
+  const [imageIndex, setImageIndex] = useState(null);
+  const selectedImageIndex = images[imageIndex]
+    ? imageIndex
+    : Math.max(0, images.findIndex((image) => image.isPrimary));
+  const selectedImage = images[selectedImageIndex].url;
 
   const variants = normalizeVariantSizes(product?.variants || []);
   const hasVariants = variants.length > 0;
 
-  const [selectedImage, setSelectedImage] = useState(
-    images.find((i) => i.isPrimary)?.url || images[0]?.url
-  );
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const selectedVariant = variants.find((variant) => variant.id === selectedVariantId)
     ?? variants.find((variant) => variant.stock > 0)
@@ -321,7 +323,7 @@ export default function ProductDetailClient({
               src={optimizeCloudinaryUrl(selectedImage, 900)}
               alt={product.name}
               fill
-              priority
+              loading="eager"
               sizes="(max-width: 1024px) 100vw, 50vw"
               className="object-cover"
             />
@@ -329,6 +331,18 @@ export default function ProductDetailClient({
               <span className="absolute top-3 left-3 bg-red-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg shadow">
                 -{formatDigits(discountPercent)}% {t("ছাড়", "off")}
               </span>
+            )}
+            {images.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setImageIndex((selectedImageIndex + 1) % images.length)}
+                aria-label={t("পরের ছবি দেখুন", "Show next image")}
+                className="group absolute inset-0 flex cursor-pointer items-end justify-end p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-600"
+              >
+                <span className="grid size-9 place-items-center rounded-full bg-white/90 text-gray-900 shadow-sm group-hover:bg-white">
+                  <ChevronRight aria-hidden="true" className="size-5" />
+                </span>
+              </button>
             )}
           </div>
 
@@ -338,9 +352,10 @@ export default function ProductDetailClient({
                 <button
                   key={img.id || idx}
                   type="button"
-                  onClick={() => setSelectedImage(img.url)}
+                  onClick={() => setImageIndex(idx)}
+                  aria-pressed={selectedImageIndex === idx}
                   className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden border-2 shrink-0 transition-all ${
-                    selectedImage === img.url
+                    selectedImageIndex === idx
                       ? "border-orange-500"
                       : "border-gray-200 opacity-75 hover:opacity-100"
                   }`}
