@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -72,6 +72,7 @@ export default function CheckoutForm({
 }) {
   const router = useRouter();
   const { t, language } = useLanguage();
+  const formId = useId();
   const [submitting, setSubmitting] = useState(false);
   const checkoutTrackedRef = useRef(false);
   const checkoutHeadingRef = useRef(null);
@@ -86,7 +87,7 @@ export default function CheckoutForm({
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(checkoutSchema),
@@ -101,7 +102,7 @@ export default function CheckoutForm({
     },
   });
 
-  const selectedDistrict = watch("district");
+  const selectedDistrict = useWatch({ control, name: "district" });
   const dhakaCharge = Number(settings?.deliveryChargeDhaka ?? 60);
   const outsideCharge = Number(settings?.deliveryChargeOutside ?? 120);
   const deliveryCharge =
@@ -240,12 +241,35 @@ export default function CheckoutForm({
     }
   };
 
+  const confirmOrderButton = (
+    <button
+      type="submit"
+      form={formId}
+      disabled={submitting || orderItems.length === 0 || Boolean(orderUnavailableMessage)}
+      className="w-full h-12 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 text-white font-bold text-base rounded-xl flex items-center justify-center gap-2 transition-colors shadow-sm"
+    >
+      {submitting ? (
+        <>
+          <Loader2 className="w-5 h-5 animate-spin" />
+          <span>{t("অর্ডার প্রসেস হচ্ছে...", "Processing your order...")}</span>
+        </>
+      ) : (
+        <span>
+          {orderUnavailableMessage ?? (
+            <>{t("অর্ডার কনফার্ম করুন", "Confirm order now")} ({formatPrice(total, language)})</>
+          )}
+        </span>
+      )}
+    </button>
+  );
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* বাম পাশে কাস্টমার ইনফো ফর্ম */}
       <form
+        id={formId}
         onSubmit={handleSubmit(onSubmit)}
-        className="lg:col-span-7 bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-xs space-y-4"
+        className="lg:col-span-7 bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-xs flex flex-col gap-4"
       >
         <h2 ref={checkoutHeadingRef} className="text-lg sm:text-xl font-bold text-gray-900 pb-3 border-b border-gray-100">
           {heading === "অর্ডার কনফার্ম করতে আপনার তথ্য দিন"
@@ -380,24 +404,7 @@ export default function CheckoutForm({
         </div>
 
         {/* সাবমিট বাটন */}
-        <button
-          type="submit"
-          disabled={submitting || orderItems.length === 0 || Boolean(orderUnavailableMessage)}
-          className="w-full h-12 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 text-white font-bold text-base rounded-xl flex items-center justify-center gap-2 transition-colors shadow-sm"
-        >
-          {submitting ? (
-            <>
-              <Loader2 className="w-5 h-5 animate-spin" />
-              <span>{t("অর্ডার প্রসেস হচ্ছে...", "Processing your order...")}</span>
-            </>
-          ) : (
-            <span>
-              {orderUnavailableMessage ?? (
-                <>{t("অর্ডার কনফার্ম করুন", "Confirm order")} ({formatPrice(total, language)})</>
-              )}
-            </span>
-          )}
-        </button>
+        <div className="hidden lg:block">{confirmOrderButton}</div>
       </form>
 
       {/* ডান পাশে অর্ডার সামারি */}
@@ -484,6 +491,7 @@ export default function CheckoutForm({
             {t("১০০% নিরাপদ অর্ডার", "100% secure order")}
           </span>
         </div>
+        <div className="lg:hidden">{confirmOrderButton}</div>
       </div>
     </div>
   );

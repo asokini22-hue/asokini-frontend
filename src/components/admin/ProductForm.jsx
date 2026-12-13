@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { HOME_PRODUCT_SECTIONS, isHomeSectionTag } from "@/lib/homeProductSections";
 import { SECTION_THEMES } from "@/lib/sectionThemes";
-import { formatVariantSize, readVariantSize, variantOptionKey } from "@/lib/productVariants";
+import { formatVariantSize, normalizeVariantSizes, readVariantSize, variantOptionKey } from "@/lib/productVariants";
 import {
   Save,
   Plus,
@@ -372,8 +372,8 @@ export default function ProductForm({ initialData = null }) {
 
   const [existingImages, setExistingImages] = useState(initialData?.images || []);
   const [uploadingProductImages, setUploadingProductImages] = useState(0);
-  const [variants, setVariants] = useState(
-    (initialData?.variants || []).map((variant) => {
+  const [variants, setVariants] = useState(() =>
+    normalizeVariantSizes(initialData?.variants || []).map((variant) => {
       const size = readVariantSize(variant.size);
       return {
         id: variant.id,
@@ -1045,19 +1045,19 @@ export default function ProductForm({ initialData = null }) {
         </div>
 
         {variants.length > 0 && (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {variants.map((v, idx) => (
               <div
                 key={v.key}
-                className="space-y-3 p-3 rounded-xl bg-gray-50 border border-gray-200"
+                className="space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-2.5"
               >
-                <div className="flex items-end justify-between gap-2">
-                  <label className="block text-xs font-semibold text-gray-700">
+                <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+                  <label className="block min-w-0 text-xs font-semibold text-gray-700">
                     {t("ভ্যারিয়েন্টের ধরন", "Variant type")}
                     <select
                       value={v.kind}
                       onChange={(e) => updateVariant(idx, "kind", e.target.value)}
-                      className="mt-1 block h-9 rounded-lg border border-gray-300 bg-white px-2.5"
+                      className="mt-1 block h-8 w-full rounded-lg border border-gray-300 bg-white px-2 font-normal focus:border-orange-500 focus:outline-none"
                     >
                       <option value="options">{t("রং / সাইজ", "Color / size")}</option>
                       <option value="package">{t("প্যাকেজ / অন্য ধরন", "Package / other")}</option>
@@ -1067,19 +1067,17 @@ export default function ProductForm({ initialData = null }) {
                     type="button"
                     onClick={() => removeVariant(idx)}
                     aria-label={t("ভ্যারিয়েন্ট মুছুন", "Remove variant")}
-                    className="p-2 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
+                    className="col-start-2 row-start-1 justify-self-end rounded-lg p-2 text-red-500 hover:bg-red-50 sm:col-start-5 sm:row-[1/span_2] sm:mt-5 sm:self-start"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
-                </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {v.kind === "options" && (
-                    <label className="block text-xs font-semibold text-gray-700">
+                    <label className="block min-w-0 text-xs font-semibold text-gray-700">
                       {t("সাইজের একক", "Size unit")}
                       <select
                         value={v.measurement}
                         onChange={(e) => updateVariant(idx, "measurement", e.target.value)}
-                        className="mt-1 block h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 font-normal focus:border-orange-500 focus:outline-none"
+                        className="mt-1 block h-8 w-full rounded-lg border border-gray-300 bg-white px-2 font-normal focus:border-orange-500 focus:outline-none"
                       >
                         <option value="custom">{t("সাধারণ (M, L, XL)", "Custom (M, L, XL)")}</option>
                         <option value="ml">{t("ধারণক্ষমতা (mL)", "Capacity (mL)")}</option>
@@ -1103,7 +1101,7 @@ export default function ProductForm({ initialData = null }) {
                     { field: "salePrice", label: t("অফার দাম (৳)", "Sale price (৳)"), min: 0 },
                     { field: "stock", label: t("স্টক", "Stock"), min: 0, required: true },
                   ].map(({ field, label, placeholder, min, required }) => (
-                    <label key={field} className="block text-xs font-semibold text-gray-700">
+                    <label key={field} className="block min-w-0 text-xs font-semibold text-gray-700">
                       {label}
                       <input
                         type={min === undefined ? "text" : "number"}
@@ -1112,7 +1110,7 @@ export default function ProductForm({ initialData = null }) {
                         placeholder={placeholder}
                         value={v[field]}
                         onChange={(e) => updateVariant(idx, field, e.target.value)}
-                        className="mt-1 block h-9 w-full rounded-lg border border-gray-300 bg-white px-2.5 font-normal focus:border-orange-500 focus:outline-none"
+                        className="mt-1 block h-8 w-full rounded-lg border border-gray-300 bg-white px-2 font-normal focus:border-orange-500 focus:outline-none"
                       />
                     </label>
                   ))}

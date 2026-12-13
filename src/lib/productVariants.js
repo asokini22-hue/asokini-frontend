@@ -34,8 +34,15 @@ export function variantOptionKey(field, value) {
   return variantOptionValue(value);
 }
 
-export function matchesVariantOptions(variant, options) {
-  return Boolean(variant.color || variant.size) &&
-    variantOptionValue(variant.color) === variantOptionValue(options.color) &&
-    variantOptionKey("size", variant.size) === variantOptionKey("size", options.size);
+export function normalizeVariantSizes(variants) {
+  const sizes = variants.filter((variant) => variant.size).map((variant) => variant.size);
+  const hasCapacity = sizes.some((size) => readVariantSize(size).type === "ml");
+  if (!hasCapacity || !sizes.every((size) => formatVariantSize(size, "ml") !== null)) {
+    return variants;
+  }
+
+  // Older capacity variants may have been saved as bare numbers.
+  return variants.map((variant) =>
+    variant.size ? { ...variant, size: formatVariantSize(variant.size, "ml") } : variant
+  );
 }

@@ -153,7 +153,7 @@ export default function ProductCard({ product, priority = false, variant = "defa
           href={`/products/${product.slug}`}
           className={isFlashSale
             ? "line-clamp-2 min-h-[2.5em] text-sm leading-tight font-bold wrap-anywhere text-slate-900 transition-colors hover:text-orange-700 sm:text-base"
-            : "text-sm font-semibold text-gray-900 hover:text-orange-600 line-clamp-2 min-h-[2.5rem] leading-snug transition-colors"}
+            : "text-base font-semibold text-gray-900 hover:text-orange-600 line-clamp-2 min-h-[2.5rem] leading-snug transition-colors"}
         >
           {product.name}
         </Link>

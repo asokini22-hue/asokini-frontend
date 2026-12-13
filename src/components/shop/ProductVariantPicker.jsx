@@ -1,37 +1,45 @@
 "use client";
 
 import { useLanguage } from "@/components/shared/LanguageProvider";
-import { matchesVariantOptions, readVariantSize, variantOptionKey } from "@/lib/productVariants";
-import { formatPrice, toBanglaDigits } from "@/lib/utils";
+import { readVariantSize, variantOptionKey } from "@/lib/productVariants";
+import { toBanglaDigits } from "@/lib/utils";
 
-function VariantButton({ active, detail, onClick, children }) {
+const colorSwatches = {
+  green: { name: "Green", className: "bg-green-600" },
+  silver: { name: "Silver", className: "bg-gray-300" },
+  pink: { name: "Pink", className: "bg-pink-400" },
+  black: { name: "Black", className: "bg-gray-950" },
+};
+
+function VariantButton({ active, swatch, outOfStock, onClick, children }) {
   return (
     <button
       type="button"
       aria-pressed={active}
+      title={outOfStock || undefined}
       onClick={onClick}
-      className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 sm:text-sm ${
+      className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${
         active
           ? "border-orange-500 bg-orange-50 text-orange-700"
           : "border-gray-300 bg-white text-gray-700 hover:border-orange-400"
       }`}
     >
-      {children}
-      {detail && (
-        <span className="ml-2 text-[11px] font-medium text-gray-600">{detail}</span>
+      {swatch && (
+        <span aria-hidden="true" className={`size-3 shrink-0 rounded-full border border-black/10 ${swatch}`} />
       )}
+      <span className={outOfStock ? "line-through" : undefined}>{children}</span>
+      {outOfStock && <span className="sr-only">{outOfStock}</span>}
     </button>
   );
 }
 
-export default function ProductVariantPicker({ variants, selected, selection, onSelect, allowPreorder }) {
+export default function ProductVariantPicker({ variants, selected, onSelect, allowPreorder }) {
   const { t, language } = useLanguage();
   const options = variants.filter((variant) => variant.color || variant.size);
   const packages = variants.filter((variant) => !variant.color && !variant.size);
-  const selectedOptions = selection ?? (selected?.color || selected?.size ? selected : null);
+  const selectedOptions = selected?.color || selected?.size ? selected : null;
   const isAvailable = (variant) => allowPreorder || variant.stock > 0;
   const outOfStockLabel = t("স্টক নেই", "Out of stock");
-  const unavailableLabel = t("কম্বিনেশন নেই", "Combination unavailable");
   const sizeTypes = new Set(options.filter((variant) => variant.size).map((variant) => readVariantSize(variant.size).type));
   let sizeLabel = t("সাইজ", "Size");
   if (sizeTypes.size === 1 && sizeTypes.has("ml")) sizeLabel = t("ধারণক্ষমতা", "Capacity");
@@ -40,7 +48,7 @@ export default function ProductVariantPicker({ variants, selected, selection, on
   if (!variants.length) return null;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {[
         { field: "color", label: t("রং", "Color"), defaultLabel: t("ডিফল্ট রং", "Default color") },
         { field: "size", label: sizeLabel, defaultLabel: t("ডিফল্ট", "Default") },
@@ -53,28 +61,29 @@ export default function ProductVariantPicker({ variants, selected, selection, on
 
         return (
           <fieldset key={field}>
-            <legend className="mb-2 text-sm font-semibold text-gray-800">{label}</legend>
-            <div className="flex flex-wrap gap-2">
+            <legend className="mb-1 text-xs font-semibold text-gray-800">{label}</legend>
+            <div className="flex flex-wrap gap-1.5">
               {[...values].map(([value, name]) => {
                 const candidates = options.filter((variant) => variantOptionKey(field, variant[field]) === value);
-                const basis = selectedOptions ?? candidates.find(isAvailable) ?? candidates[0];
-                const nextSelection = { [field]: value, [otherField]: variantOptionKey(otherField, basis[otherField]) };
-                const match = options.find((variant) => matchesVariantOptions(variant, nextSelection));
-                let detail = unavailableLabel;
-                if (match) {
-                  detail = !isAvailable(match)
-                    ? outOfStockLabel
-                    : field === "size" ? formatPrice(match.salePrice ?? match.price, language) : null;
-                }
+                const otherValue = variantOptionKey(otherField, selectedOptions?.[otherField]);
+                const matching = selectedOptions
+                  ? candidates.filter((variant) => variantOptionKey(otherField, variant[otherField]) === otherValue)
+                  : [];
+                const active = Boolean(selectedOptions) && value === selectedValue;
+                const variant = active
+                  ? selectedOptions
+                  : matching.find(isAvailable) ?? matching[0] ?? candidates.find(isAvailable) ?? candidates[0];
+                const swatch = field === "color" && Object.hasOwn(colorSwatches, value) ? colorSwatches[value] : null;
 
                 return (
                   <VariantButton
                     key={value}
-                    active={Boolean(selectedOptions) && value === selectedValue}
-                    detail={detail}
-                    onClick={() => onSelect({ options: nextSelection })}
+                    active={active}
+                    swatch={swatch?.className}
+                    outOfStock={isAvailable(variant) ? null : outOfStockLabel}
+                    onClick={() => onSelect(variant.id)}
                   >
-                    {field === "size" && name ? formatSizeLabel(name, language, t) : name || defaultLabel}
+                    {field === "size" && name ? formatSizeLabel(name, language, t) : swatch?.name || name || defaultLabel}
                   </VariantButton>
                 );
               })}
@@ -84,16 +93,16 @@ export default function ProductVariantPicker({ variants, selected, selection, on
       })}
       {packages.length > 0 && (
         <fieldset>
-          <legend className="mb-2 text-sm font-semibold text-gray-800">
+          <legend className="mb-1 text-xs font-semibold text-gray-800">
             {t("প্যাকেজ / ভ্যারিয়েন্ট", "Package / variant")}
           </legend>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {packages.map((variant) => (
               <VariantButton
                 key={variant.id}
                 active={variant.id === selected?.id}
-                detail={isAvailable(variant) ? null : outOfStockLabel}
-                onClick={() => onSelect({ variantId: variant.id })}
+                outOfStock={isAvailable(variant) ? null : outOfStockLabel}
+                onClick={() => onSelect(variant.id)}
               >
                 {variant.name}
               </VariantButton>

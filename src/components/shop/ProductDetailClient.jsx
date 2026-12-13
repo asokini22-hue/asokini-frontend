@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import ProductLandingRenderer from "@/components/landing/ProductLandingRenderer";
 import { getSectionStyleProps } from "@/lib/sectionThemes";
-import { matchesVariantOptions } from "@/lib/productVariants";
+import { normalizeVariantSizes } from "@/lib/productVariants";
 import CheckoutForm from "@/components/shop/CheckoutForm";
 import ProductReviewsSection from "@/components/shop/ProductReviewsSection";
 import ProductVariantPicker from "@/components/shop/ProductVariantPicker";
@@ -41,18 +41,16 @@ export default function ProductDetailClient({
     ? [...product.images].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
     : [{ url: "/placeholder.png" }];
 
-  const variants = product?.variants || [];
+  const variants = normalizeVariantSizes(product?.variants || []);
   const hasVariants = variants.length > 0;
 
   const [selectedImage, setSelectedImage] = useState(
     images.find((i) => i.isPrimary)?.url || images[0]?.url
   );
-  const [selection, setSelection] = useState({});
-  const selectedVariant = selection.options
-    ? variants.find((variant) => matchesVariantOptions(variant, selection.options))
-    : variants.find((variant) => variant.id === selection.variantId)
-      ?? variants.find((variant) => variant.stock > 0)
-      ?? variants[0];
+  const [selectedVariantId, setSelectedVariantId] = useState(null);
+  const selectedVariant = variants.find((variant) => variant.id === selectedVariantId)
+    ?? variants.find((variant) => variant.stock > 0)
+    ?? variants[0];
   const [requestedQuantity, setQuantity] = useState(1);
   const viewedProductId = useRef(null);
 
@@ -63,13 +61,9 @@ export default function ProductDetailClient({
   const discountPercent = getDiscountPercent(basePrice, salePrice);
 
   const availableStock = hasVariants ? selectedVariant?.stock ?? 0 : product?.stock ?? 0;
-  const combinationUnavailable = hasVariants && !selectedVariant;
   const isOutOfStock =
     !product.allowPreorder && (hasVariants ? availableStock <= 0 : product.stockStatus === "OUT_OF_STOCK");
-  const combinationMessage = combinationUnavailable
-    ? t("এই রং ও সাইজ একসঙ্গে পাওয়া যাচ্ছে না।", "This color and size combination is unavailable.")
-    : null;
-  const orderUnavailableMessage = combinationMessage ?? (isOutOfStock ? t("স্টক নেই", "Out of stock") : null);
+  const orderUnavailableMessage = isOutOfStock ? t("স্টক নেই", "Out of stock") : null;
   const cannotOrder = Boolean(orderUnavailableMessage);
   const maxQuantity = product.allowPreorder ? 50 : Math.max(1, Math.min(50, availableStock));
   const quantity = Math.min(requestedQuantity, maxQuantity);
@@ -78,8 +72,7 @@ export default function ProductDetailClient({
     <ProductVariantPicker
       variants={variants}
       selected={selectedVariant}
-      selection={selection.options}
-      onSelect={setSelection}
+      onSelect={setSelectedVariantId}
       allowPreorder={product.allowPreorder}
     />
   );
@@ -109,14 +102,12 @@ export default function ProductDetailClient({
           </button>
         </div>
       </div>
-      {!combinationUnavailable && (
-        <div className="flex items-baseline gap-2 text-sm">
-          <span className="text-gray-600">{t("পণ্যের মোট দাম", "Items total")}</span>
-          <output className="text-lg font-bold text-orange-700" aria-label={t("পণ্যের মোট দাম", "Items total")}>
-            {formatPrice(itemsTotal, language)}
-          </output>
-        </div>
-      )}
+      <div className="flex items-baseline gap-2 text-sm">
+        <span className="text-gray-600">{t("পণ্যের মোট দাম", "Items total")}</span>
+        <output className="text-lg font-bold text-orange-700" aria-label={t("পণ্যের মোট দাম", "Items total")}>
+          {formatPrice(itemsTotal, language)}
+        </output>
+      </div>
     </div>
   );
   const selectedStockStatus = isOutOfStock
@@ -276,14 +267,14 @@ export default function ProductDetailClient({
                 </h2>
                 <div className="flex items-baseline gap-2 mt-1" aria-live="polite">
                   <span className="text-xl font-bold text-orange-600">
-                    {combinationMessage ?? formatPrice(effectivePrice, language)}
+                    {formatPrice(effectivePrice, language)}
                   </span>
                   {salePrice && salePrice < basePrice && (
                     <span className="text-sm text-gray-400 line-through">
                       {formatPrice(basePrice, language)}
                     </span>
                   )}
-                  {!combinationUnavailable && <span className="text-xs text-gray-600">{t("প্রতি পিস", "per item")}</span>}
+                  <span className="text-xs text-gray-600">{t("প্রতি পিস", "per item")}</span>
                 </div>
               </div>
             </div>
@@ -296,7 +287,7 @@ export default function ProductDetailClient({
 
           {!hasHiddenOrderForm && (
             <CheckoutForm
-              customItems={combinationUnavailable ? [] : [directOrderItem]}
+              customItems={[directOrderItem]}
               orderUnavailableMessage={orderUnavailableMessage}
               settings={settings}
               clearCartOnSuccess={false}
@@ -377,11 +368,9 @@ export default function ProductDetailClient({
                 {product.category.name}
               </Link>
             )}
-            {!combinationUnavailable && (
-              <span className={`text-xs font-semibold px-2.5 py-1 rounded-md ${stockBadge.className}`}>
-                {t(stockBadge.label, stockLabelEn)}
-              </span>
-            )}
+            <span className={`text-xs font-semibold px-2.5 py-1 rounded-md ${stockBadge.className}`}>
+              {t(stockBadge.label, stockLabelEn)}
+            </span>
           </div>
 
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 leading-snug">
@@ -390,15 +379,15 @@ export default function ProductDetailClient({
 
           {/* প্রাইস */}
           <div className="flex items-baseline gap-3" aria-live="polite">
-            <span className={combinationUnavailable ? "text-sm font-semibold text-gray-700" : "text-2xl sm:text-3xl font-bold text-orange-600"}>
-              {combinationMessage ?? formatPrice(effectivePrice, language)}
+            <span className="text-2xl sm:text-3xl font-bold text-orange-600">
+              {formatPrice(effectivePrice, language)}
             </span>
             {salePrice && salePrice < basePrice && (
               <span className="text-base text-gray-400 line-through">
                 {formatPrice(basePrice, language)}
               </span>
             )}
-            {!combinationUnavailable && <span className="text-sm text-gray-600">{t("প্রতি পিস", "per item")}</span>}
+            <span className="text-sm text-gray-600">{t("প্রতি পিস", "per item")}</span>
           </div>
 
           {product.shortDesc && (
@@ -421,7 +410,7 @@ export default function ProductDetailClient({
             >
               <Zap className="w-4 h-4" />
               <span>
-                {isOutOfStock && !combinationUnavailable
+                {isOutOfStock
                   ? orderUnavailableMessage
                   : t("এখনই অর্ডার করুন (COD)", "Order now (COD)")}
               </span>
@@ -481,7 +470,7 @@ export default function ProductDetailClient({
                 {quantityControls}
               </div>
               <CheckoutForm
-                customItems={combinationUnavailable ? [] : [directOrderItem]}
+                customItems={[directOrderItem]}
                 orderUnavailableMessage={orderUnavailableMessage}
                 settings={settings}
                 clearCartOnSuccess={false}
