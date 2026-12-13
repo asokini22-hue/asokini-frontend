@@ -16,36 +16,7 @@ import {
 import { DEFAULT_DELIVERY_CHARGES, toBanglaDigits } from "@/lib/utils";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 
-const TRUST_ITEMS = [
-  {
-    icon: Banknote,
-    title: "১০০% ক্যাশ অন ডেলিভারি",
-    titleEn: "100% cash on delivery",
-    desc: "অগ্রিম ১ টাকাও দিতে হবে না",
-    descEn: "No advance payment required",
-  },
-  {
-    icon: ShieldCheck,
-    title: "পণ্য দেখে পেমেন্ট",
-    titleEn: "Pay after checking",
-    desc: "হাতে পেয়ে যাচাই করার সুবিধা",
-    descEn: "Inspect your order on delivery",
-  },
-  {
-    icon: Truck,
-    title: "দ্রুত হোম ডেলিভারি",
-    titleEn: "Fast home delivery",
-    desc: "ঢাকায় ১-২ দিন, সারা দেশে ২-৪ দিন",
-    descEn: "1–2 days in Dhaka, 2–4 days nationwide",
-  },
-  {
-    icon: RefreshCw,
-    title: "৩ দিনের সহজ রিটার্ন",
-    titleEn: "Easy 3-day returns",
-    desc: "ত্রুটিপূর্ণ পণ্যে বিনা খরচে পরিবর্তন",
-    descEn: "Free replacement for defective products",
-  },
-];
+
 
 function buildWhatsAppHref(raw) {
   if (!raw) return null;
@@ -253,7 +224,7 @@ export default function Footer({ settings, setting }) {
 
           <div className="flex items-center gap-3">
             <p>
-              Created by <span className="font-semibold text-orange-400">Md Deluar Hossen Srabon</span>
+              Created by <span className="font-semibold text-orange-400">Asokini IT</span>
             </p>
 
             <button
