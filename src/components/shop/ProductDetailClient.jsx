@@ -25,7 +25,9 @@ import {
 import { trackEvent } from "@/lib/fbpixel";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import LanguageToggle from "@/components/shared/LanguageToggle";
-import actionStyles from "./ProductDetailActions.module.css";
+
+const purchaseActionClasses =
+  "group cursor-pointer text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:transition motion-safe:duration-200 motion-safe:not-disabled:hover:-translate-y-0.5 motion-safe:not-disabled:hover:shadow-md motion-safe:focus-visible:-translate-y-0.5 motion-safe:not-disabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-gray-200 disabled:bg-none disabled:text-gray-600 disabled:shadow-none";
 
 export default function ProductDetailClient({
   product,
@@ -457,9 +459,9 @@ export default function ProductDetailClient({
                   type="button"
                   disabled={cannotOrder}
                   onClick={handleOrderNow}
-                  className={`${actionStyles.action} ${actionStyles.order} flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-sm font-bold sm:gap-2 sm:text-base`}
+                  className={`${purchaseActionClasses} flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-[#c94706] bg-linear-to-br from-[#c94706] to-[#a33508] px-2 py-2 text-center text-sm font-bold outline-[#a33508] sm:gap-2 sm:text-base`}
                 >
-                  <Zap aria-hidden="true" className="size-4 shrink-0" />
+                  <Zap aria-hidden="true" className="size-4 shrink-0 motion-safe:group-enabled:animate-[product-action-pop_520ms_ease-out]" />
                   <span>
                     {isOutOfStock
                       ? orderUnavailableMessage
@@ -471,9 +473,9 @@ export default function ProductDetailClient({
                   type="button"
                   disabled={cannotOrder}
                   onClick={handleAddToCart}
-                  className={`${actionStyles.action} ${actionStyles.cart} flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-sm font-bold sm:gap-2 sm:text-base`}
+                  className={`${purchaseActionClasses} flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-[#587420] bg-linear-to-br from-[#587420] to-[#3e510b] px-2 py-2 text-center text-sm font-bold outline-[#3e510b] sm:gap-2 sm:text-base`}
                 >
-                  <ShoppingCart aria-hidden="true" className="size-4 shrink-0" />
+                  <ShoppingCart aria-hidden="true" className="size-4 shrink-0 motion-safe:group-enabled:animate-[product-action-pop_520ms_ease-out_130ms]" />
                   <span>{t("কার্টে যোগ করুন", "Add to cart")}</span>
                 </button>
               </div>
@@ -481,9 +483,9 @@ export default function ProductDetailClient({
 
             <a
               href={`tel:${hotline}`}
-              className={`${actionStyles.action} ${actionStyles.phone} flex min-h-11 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl px-3 py-2 text-sm font-semibold`}
+              className={`${purchaseActionClasses} flex min-h-11 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl bg-[#c03520] bg-linear-to-br from-[#c03520] to-[#962719] px-3 py-2 text-sm font-semibold outline-[#962719]`}
             >
-              <Phone aria-hidden="true" className="size-4 shrink-0" />
+              <Phone aria-hidden="true" className="size-4 shrink-0 motion-safe:animate-[product-action-pop_520ms_ease-out_260ms]" />
               {t("ফোনে অর্ডার", "Order by phone")}
               <span className="font-bold tabular-nums">{formatDigits(hotline)}</span>
             </a>

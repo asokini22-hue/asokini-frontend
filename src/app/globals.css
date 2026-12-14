@@ -148,6 +148,12 @@
 }
 
 /* হোমপেজ রিভিউ মারকুই অ্যানিমেশন */
+@keyframes product-action-pop {
+  40% {
+    transform: translateY(-3px) rotate(-12deg) scale(1.12);
+  }
+}
+
 @keyframes asokini-marquee {
   0% {
     transform: translateX(0);
