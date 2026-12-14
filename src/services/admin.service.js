@@ -1,4 +1,4 @@
-import apiClient from "./apiClient";
+import apiClient, { uncachedGetConfig } from "./apiClient";
 
 const multipartConfig = {
   headers: { "Content-Type": "multipart/form-data" },
@@ -15,7 +15,7 @@ export const getAdminDashboard = () => apiClient.get("/admin/dashboard");
 // প্রোডাক্ট ম্যানেজমেন্ট (Cloudinary ছবি আপলোডের জন্য FormData সাপোর্টসহ)
 export const createAdminProduct = (formData) =>
   apiClient.post("/admin/products", formData, multipartConfig);
-export const getAdminProduct = (id) => apiClient.get(`/admin/products/${id}`);
+export const getAdminProduct = (id) => apiClient.get(`/admin/products/${id}`, uncachedGetConfig);
 export const updateAdminProduct = (id, formData) =>
   apiClient.patch(`/admin/products/${id}`, formData, multipartConfig);
 export const uploadAdminProductImage = (formData) =>

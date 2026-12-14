@@ -4,12 +4,18 @@ import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
 import { getProducts, getProductBySlug } from "@/services/product.service";
 import { getCategoryTree } from "@/services/category.service";
 
+const freshProductQuery = {
+  staleTime: 0,
+  gcTime: 0,
+  refetchOnWindowFocus: true,
+};
+
 // সাধারণ ফিল্টার ও পেজিনেশন প্রোডাক্ট হুক
 export function useProducts(filters = {}) {
   return useQuery({
     queryKey: ["products", filters],
     queryFn: () => getProducts({ limit: 16, ...filters }),
-    staleTime: 60 * 1000, // ৬০ সেকেন্ড ক্যাশ
+    ...freshProductQuery,
   });
 }
 
@@ -26,7 +32,7 @@ export function useInfiniteProducts(filters = {}) {
       const totalPages = Math.ceil(meta.total / meta.limit);
       return meta.page < totalPages ? meta.page + 1 : undefined;
     },
-    staleTime: 60 * 1000,
+    ...freshProductQuery,
   });
 }
 
@@ -35,6 +41,7 @@ export function useProductDetail(slug) {
     queryKey: ["product", slug],
     queryFn: () => getProductBySlug(slug),
     enabled: !!slug,
+    ...freshProductQuery,
   });
 }
 

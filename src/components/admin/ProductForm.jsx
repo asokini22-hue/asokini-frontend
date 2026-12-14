@@ -420,10 +420,32 @@ export default function ProductForm({ initialData = null }) {
       isEdit
         ? updateAdminProduct(initialData.id, formData)
         : createAdminProduct(formData),
-    onSuccess: () => {
-      toast.success(isEdit ? "প্রোডাক্ট আপডেট হয়েছে!" : "নতুন প্রোডাক্ট তৈরি হয়েছে!");
+    onSuccess: (response, submittedForm) => {
       queryClient.invalidateQueries({ queryKey: ["admin-products"] });
       queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries({ queryKey: ["products-infinite"] });
+      queryClient.invalidateQueries({ queryKey: ["product"] });
+
+      const signature = ({ name, price, salePrice, stock }) => JSON.stringify([
+        name,
+        Number(price),
+        salePrice == null ? null : Number(salePrice),
+        Number(stock),
+      ]);
+      const submittedVariants = JSON.parse(submittedForm.get("variants"));
+      const savedVariants = response?.data?.variants ?? [];
+      const submittedOptions = submittedVariants.map(signature).sort();
+      const savedOptions = savedVariants.map(signature).sort();
+
+      if (JSON.stringify(submittedOptions) !== JSON.stringify(savedOptions)) {
+        toast.error(t(
+          "সেভের পর API-তে ভ্যারিয়েন্ট, দাম ও স্টক মিলেনি। তথ্য যাচাই করে আবার চেষ্টা করুন।",
+          "The API returned different variant, price, or stock data after saving. Check the values and try again."
+        ));
+        return;
+      }
+
+      toast.success(isEdit ? "প্রোডাক্ট আপডেট হয়েছে!" : "নতুন প্রোডাক্ট তৈরি হয়েছে!");
       router.push("/admin/products");
     },
     onError: (err) => toast.error(err?.message || "প্রোডাক্ট সেভ করতে সমস্যা হয়েছে।"),
@@ -449,6 +471,23 @@ export default function ProductForm({ initialData = null }) {
       ...current,
       { key, kind: "options", name: "", color: "", size: "", measurement: "custom", sku: "", price: "", salePrice: "", stock: 0 },
     ]);
+  };
+
+  const addAirPumpVariants = () => {
+    const regularPrice = Math.max(Number(form.basePrice) || 0, 1850);
+    setVariants([
+      { name: "Digital", salePrice: 1850, stock: 96 },
+      { name: "Analog", salePrice: 1750, stock: 208 },
+    ].map((variant) => ({
+      ...variant,
+      key: nextVariantKey.current++,
+      kind: "package",
+      color: "",
+      size: "",
+      measurement: "custom",
+      sku: "",
+      price: regularPrice,
+    })));
   };
 
   const updateVariant = (idx, field, value) =>
@@ -1034,14 +1073,25 @@ export default function ProductForm({ initialData = null }) {
               )}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={addVariant}
-            className="inline-flex items-center gap-1 px-3 py-1.5 bg-gray-900 hover:bg-orange-600 text-white text-xs font-semibold rounded-lg cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t("ভ্যারিয়েন্ট যোগ", "Add variant")}</span>
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {initialData?.slug === "car-air-pump" && variants.length === 0 && (
+              <button
+                type="button"
+                onClick={addAirPumpVariants}
+                className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-800 hover:bg-orange-100"
+              >
+                {t("ডিজিটাল ও অ্যানালগ যোগ", "Add Digital and Analog")}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={addVariant}
+              className="inline-flex items-center gap-1 px-3 py-1.5 bg-gray-900 hover:bg-orange-600 text-white text-xs font-semibold rounded-lg cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{t("ভ্যারিয়েন্ট যোগ", "Add variant")}</span>
+            </button>
+          </div>
         </div>
 
         {variants.length > 0 && (

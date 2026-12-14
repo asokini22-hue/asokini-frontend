@@ -13,7 +13,8 @@ export default function AdminEditProductPage() {
     queryKey: ["admin-product", id],
     queryFn: () => getAdminProduct(id),
     enabled: !!id,
-    refetchOnMount: "always",
+    staleTime: 0,
+    gcTime: 0,
   });
 
   if (!isFetchedAfterMount) {

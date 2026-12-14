@@ -1,4 +1,4 @@
-import apiClient, { serverFetch } from "./apiClient";
+import apiClient, { serverFetch, uncachedGetConfig } from "./apiClient";
 
 // ক্লায়েন্ট-সাইড প্রোডাক্ট লিস্ট (ফিল্টার, সার্চ, সর্ট, ইনফিনিট লোড)
 export async function getProducts(params = {}) {
@@ -6,15 +6,12 @@ export async function getProducts(params = {}) {
   const cleanParams = Object.fromEntries(
     Object.entries(params).filter(([_, v]) => v !== "" && v !== null && v !== undefined)
   );
-  return apiClient.get("/products", { params: cleanParams });
+  return apiClient.get("/products", { ...uncachedGetConfig, params: cleanParams });
 }
 
-// সার্ভার-সাইড প্রোডাক্ট লিস্ট (হোমপেজ ও ক্যাশেড সেকশনের জন্য)
-export async function getProductsServer(queryString = "", { revalidate = 300 } = {}) {
-  return serverFetch(`/products${queryString ? `?${queryString}` : ""}`, {
-    tags: ["products"],
-    revalidate,
-  });
+// Product prices and stock are read fresh for each server request.
+export async function getProductsServer(queryString = "") {
+  return serverFetch(`/products${queryString ? `?${queryString}` : ""}`, { revalidate: 0 });
 }
 
 // সিঙ্গেল প্রোডাক্ট + ভ্যারিয়েন্ট + approved রিভিউ + ল্যান্ডিং সেকশন (সার্ভার/SEO)
@@ -24,5 +21,5 @@ export async function getProductBySlugServer(slug) {
 
 // সিঙ্গেল প্রোডাক্ট (ক্লায়েন্ট)
 export async function getProductBySlug(slug) {
-  return apiClient.get(`/products/${slug}`);
+  return apiClient.get(`/products/${slug}`, uncachedGetConfig);
 }

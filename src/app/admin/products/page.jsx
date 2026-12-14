@@ -49,6 +49,8 @@ function AdminProductList() {
   const { data, isLoading } = useQuery({
     queryKey: ["admin-products", search, category],
     queryFn: () => getProducts({ q: search, category, sort: "serial", limit: 100 }),
+    staleTime: 0,
+    gcTime: 0,
   });
 
   const products = Array.isArray(data?.data) ? data.data : [];

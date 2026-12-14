@@ -22,10 +22,7 @@ export default async function HomePage() {
     Promise.all(
       HOME_PRODUCT_SECTIONS.map(async ({ key, tag }) => {
         const limit = sectionLimits[key];
-        const items = await getProductsServer(
-          `tag=${encodeURIComponent(tag)}&sort=serial&limit=${limit}`,
-          { revalidate: 0 }
-        );
+        const items = await getProductsServer(`tag=${encodeURIComponent(tag)}&sort=serial&limit=${limit}`);
         return [key, Array.isArray(items) ? items : []];
       })
     ),
