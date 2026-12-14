@@ -13,7 +13,6 @@ import {
   toBanglaDigits,
   optimizeCloudinaryUrl,
 } from "@/lib/utils";
-import { trackEvent } from "@/lib/fbpixel";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 
 export default function ProductCard({ product, priority = false, variant = "default" }) {
@@ -84,14 +83,6 @@ export default function ProductCard({ product, priority = false, variant = "defa
       image: primaryImage,
       price: effectivePrice,
       quantity: 1,
-    });
-
-    trackEvent("AddToCart", {
-      content_ids: [product.id],
-      content_name: product.name,
-      content_type: "product",
-      value: effectivePrice,
-      currency: "BDT",
     });
 
     toast.success(t("পণ্যটি কার্টে যোগ হয়েছে!", "Product added to cart!"));

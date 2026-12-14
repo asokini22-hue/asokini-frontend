@@ -11,7 +11,6 @@ import {
   Package,
   ShoppingCart,
 } from "lucide-react";
-import { trackEvent } from "@/lib/fbpixel";
 import { optimizeCloudinaryUrl, toBanglaDigits } from "@/lib/utils";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { useCartStore } from "@/store/useCartStore";
@@ -128,14 +127,6 @@ export default function HeroSlider({
       image,
       price: pricing.current,
       quantity: 1,
-    });
-
-    trackEvent("AddToCart", {
-      content_ids: [product.id],
-      content_name: product.name,
-      content_type: "product",
-      value: pricing.current,
-      currency: "BDT",
     });
   };
 

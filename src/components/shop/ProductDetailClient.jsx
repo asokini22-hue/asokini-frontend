@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,7 +22,6 @@ import {
   toBanglaDigits,
   optimizeCloudinaryUrl,
 } from "@/lib/utils";
-import { trackEvent } from "@/lib/fbpixel";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import LanguageToggle from "@/components/shared/LanguageToggle";
 
@@ -57,7 +56,6 @@ export default function ProductDetailClient({
     ?? variants.find((variant) => variant.stock > 0)
     ?? variants[0];
   const [requestedQuantity, setQuantity] = useState(1);
-  const viewedProductId = useRef(null);
 
   // দাম ও ডিসকাউন্ট হিসাব
   const basePrice = hasVariants ? selectedVariant?.price : product?.basePrice;
@@ -128,19 +126,6 @@ export default function ProductDetailClient({
     OUT_OF_STOCK: "Out of stock",
   }[selectedStockStatus] || "In stock";
 
-  // পেজ লোডে Meta Pixel ViewContent ইভেন্ট
-  useEffect(() => {
-    if (!product?.id || viewedProductId.current === product.id) return;
-    viewedProductId.current = product.id;
-    trackEvent("ViewContent", {
-      content_ids: [product.id],
-      content_name: product.name,
-      content_type: "product",
-      value: effectivePrice,
-      currency: "BDT",
-    });
-  }, [product?.id, product?.name, effectivePrice]);
-
   // ১-স্টেপ ল্যান্ডিং COD ফর্মের জন্য সিলেক্টেড আইটেম
   const directOrderItem = {
     productId: product.id,
@@ -168,13 +153,6 @@ export default function ProductDetailClient({
 
   const handleAddToCart = () => {
     if (!addSelectionToCart()) return;
-    trackEvent("AddToCart", {
-      content_ids: [product.id],
-      content_name: product.name,
-      content_type: "product",
-      value: itemsTotal,
-      currency: "BDT",
-    });
     toast.success(t("পণ্যটি কার্টে যোগ হয়েছে!", "Product added to cart!"));
   };
 

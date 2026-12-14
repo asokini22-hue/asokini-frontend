@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { MessageCircle, X, ExternalLink } from "lucide-react";
-import { trackEvent } from "@/lib/fbpixel";
 import { useLanguage } from "./LanguageProvider";
 
 function formatWhatsappLink(number) {
@@ -142,10 +141,7 @@ export default function FloatingChatButtons({
                     href={whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => {
-                      trackEvent("Contact", { channel: "whatsapp" });
-                      setOpen(false);
-                    }}
+                    onClick={() => setOpen(false)}
                     className="group flex flex-col items-center text-center p-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-50 hover:border-emerald-400 hover:shadow-md transition-all active:scale-[0.98]"
                   >
                     <span className="w-13 h-13 rounded-2xl bg-[#25D366] text-white flex items-center justify-center shadow-md shadow-emerald-500/25 mb-3 group-hover:scale-105 transition-transform">
@@ -173,10 +169,7 @@ export default function FloatingChatButtons({
                     href={messengerUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => {
-                      trackEvent("Contact", { channel: "messenger" });
-                      setOpen(false);
-                    }}
+                    onClick={() => setOpen(false)}
                     className="group flex flex-col items-center text-center p-4 rounded-2xl border border-blue-200 bg-blue-50/60 hover:bg-blue-50 hover:border-blue-400 hover:shadow-md transition-all active:scale-[0.98]"
                   >
                     <span className="w-13 h-13 rounded-2xl bg-[#0084FF] text-white flex items-center justify-center shadow-md shadow-blue-500/25 mb-3 group-hover:scale-105 transition-transform">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useForm, useWatch } from "react-hook-form";
@@ -11,7 +11,7 @@ import { Loader2, ShieldCheck, Truck, CheckCircle2 } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
 import { createCodOrder } from "@/services/order.service";
 import { DEFAULT_DELIVERY_CHARGES, formatPrice, toBanglaDigits, optimizeCloudinaryUrl } from "@/lib/utils";
-import { generateEventId, getMetaCookies, trackEvent } from "@/lib/fbpixel";
+import { generateEventId, getMetaCookies, trackPurchase } from "@/lib/fbpixel";
 import { saveOrderToHistory } from "@/lib/orderHistory";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 
@@ -80,8 +80,6 @@ export default function CheckoutForm({
   const { t, language } = useLanguage();
   const formId = useId();
   const [submitting, setSubmitting] = useState(false);
-  const checkoutTrackedRef = useRef(false);
-  const checkoutHeadingRef = useRef(null);
   const checkoutSchema = useMemo(() => createCheckoutSchema(t), [t]);
 
   const cartItems = useCartStore((state) => state.items);
@@ -118,37 +116,6 @@ export default function CheckoutForm({
     0
   );
   const total = subtotal + deliveryCharge;
-
-  // Embedded checkout counts once the customer reaches the form.
-  useEffect(() => {
-    if (orderItems.length === 0 || checkoutTrackedRef.current) return;
-
-    const trackCheckout = () => {
-      if (checkoutTrackedRef.current) return;
-      checkoutTrackedRef.current = true;
-      trackEvent("InitiateCheckout", {
-        content_ids: orderItems.map((item) => item.productId),
-        content_type: "product",
-        num_items: orderItems.reduce((sum, item) => sum + Number(item.quantity), 0),
-        value: subtotal,
-        currency: "BDT",
-      });
-    };
-
-    const headingElement = checkoutHeadingRef.current;
-    if (!customItems || !headingElement || typeof IntersectionObserver === "undefined") {
-      trackCheckout();
-      return;
-    }
-
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) return;
-      trackCheckout();
-      observer.disconnect();
-    });
-    observer.observe(headingElement);
-    return () => observer.disconnect();
-  }, [customItems, orderItems, subtotal]);
 
   const onSubmit = async (formData) => {
     if (orderUnavailableMessage) return;
@@ -223,8 +190,7 @@ export default function CheckoutForm({
           item_price: Number(item.unitPrice ?? item.price),
         }));
 
-        trackEvent(
-          "Purchase",
+        trackPurchase(
           {
             value: purchaseValue,
             currency: "BDT",
@@ -291,7 +257,7 @@ export default function CheckoutForm({
         onSubmit={handleSubmit(onSubmit)}
         className="lg:col-span-7 bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-xs flex flex-col gap-4"
       >
-        <h2 ref={checkoutHeadingRef} className="text-lg sm:text-xl font-bold text-gray-900 pb-3 border-b border-gray-100">
+        <h2 className="text-lg sm:text-xl font-bold text-gray-900 pb-3 border-b border-gray-100">
           {heading === "অর্ডার কনফার্ম করতে আপনার তথ্য দিন"
             ? t(heading, "Enter your details to confirm the order")
             : heading}

@@ -24,7 +24,7 @@ export function configurePixel(pixelId) {
     window._fbq ||= fbq;
   }
 
-  // The app sends one PageView per route change.
+  // Keep Meta's automatic navigation and form tracking off.
   window.fbq.disablePushState = true;
   // Checkout events are sent explicitly after the order API succeeds.
   window.fbq("set", "autoConfig", false, pixelId);
@@ -39,30 +39,14 @@ export function generateEventId() {
   return `evt_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function trackEvent(name, options = {}, eventId = null) {
-  if (typeof window === "undefined" || !activePixelId) return;
+export function trackPurchase(details, eventId) {
+  if (typeof window === "undefined" || !activePixelId || !eventId) return;
 
-  const id = eventId || generateEventId();
   try {
-    window.fbq?.("trackSingle", activePixelId, name, options, { eventID: id });
+    window.fbq?.("trackSingle", activePixelId, "Purchase", details, { eventID: eventId });
   } catch {
     // A blocked or broken browser pixel must not interrupt checkout.
   }
-
-  // The order API sends Purchase from the saved order and controls its timing.
-  if (name === "Purchase") return;
-
-  void fetch("/api/meta/events", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      name,
-      id,
-      pathname: window.location.pathname,
-      details: options,
-    }),
-    keepalive: true,
-  }).catch(() => {});
 }
 
 // ব্রাউজার থেকে Meta-র _fbp ও _fbc কুকি পড়া (চেকআউটে ব্যাকএন্ডে পাঠানোর জন্য)
