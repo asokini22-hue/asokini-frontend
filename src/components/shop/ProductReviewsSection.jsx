@@ -19,7 +19,7 @@ function extractReviewsList(res) {
   return [];
 }
 
-export default function ProductReviewsSection({ productId, themeContent = {} }) {
+export default function ProductReviewsSection({ id, productId, themeContent = {} }) {
   const { t, language } = useLanguage();
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -95,7 +95,8 @@ export default function ProductReviewsSection({ productId, themeContent = {} }) 
 
   return (
     <section
-        className={`rounded-2xl border border-current/10 p-5 sm:p-8 shadow-xs space-y-6 ${theme.className}`}
+        id={id}
+        className={`scroll-mt-24 rounded-2xl border border-current/10 p-5 sm:p-8 shadow-xs space-y-6 ${theme.className}`}
         style={theme.style}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">

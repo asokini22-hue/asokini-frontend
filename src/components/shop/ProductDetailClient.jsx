@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShoppingCart, Zap, Plus, Minus, Truck, ShieldCheck, ChevronRight } from "lucide-react";
+import { ShoppingCart, Zap, Plus, Minus, Truck, ShieldCheck, ChevronRight, Phone, Star, Tag } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import ProductLandingRenderer from "@/components/landing/ProductLandingRenderer";
@@ -18,7 +18,6 @@ import VideoFacade from "@/components/landing/VideoFacade";
 import {
   DEFAULT_DELIVERY_CHARGES,
   formatPrice,
-  getDiscountPercent,
   getStockBadge,
   toBanglaDigits,
   optimizeCloudinaryUrl,
@@ -61,7 +60,7 @@ export default function ProductDetailClient({
   const basePrice = hasVariants ? selectedVariant?.price : product?.basePrice;
   const salePrice = hasVariants ? selectedVariant?.salePrice : product?.salePrice;
   const effectivePrice = salePrice ?? basePrice ?? 0;
-  const discountPercent = getDiscountPercent(basePrice, salePrice);
+  const savings = Number(basePrice) - Number(effectivePrice);
 
   const availableStock = hasVariants ? selectedVariant?.stock ?? 0 : product?.stock ?? 0;
   const isOutOfStock =
@@ -195,8 +194,12 @@ export default function ProductDetailClient({
   const hasVideoSection = product?.landingSections?.some(
     (s) => s.type === "VIDEO" && s.isVisible !== false
   );
-  const hasReviewSectionConfigured = product?.landingSections?.some(
+  const reviewSections = product.landingEnabled && product.landingSections?.filter(
     (section) => String(section.type || "").toUpperCase() === "REVIEWS"
+  );
+  const showDefaultReviews = !reviewSections?.length;
+  const canLinkReviews = showDefaultReviews || reviewSections.some(
+    (section) => section.isVisible !== false && section.visible !== false
   );
   const orderFormSection = product?.landingSections?.find(
     (section) =>
@@ -312,152 +315,195 @@ export default function ProductDetailClient({
   // ========================================================
   // স্ট্যান্ডার্ড প্রোডাক্ট ডিটেইলস পেজ (/products/[slug])
   // ========================================================
+  const hotline = settings?.phone || "01339909035";
+  const approvedReviews = (product.reviews ?? []).filter(
+    (review) => review.isApproved !== false && Number(review.rating) >= 1 && Number(review.rating) <= 5
+  );
+  const reviewCount = approvedReviews.length;
+  const averageRating = reviewCount
+    ? (approvedReviews.reduce((sum, review) => sum + Number(review.rating), 0) / reviewCount).toFixed(1)
+    : null;
+  const reviewsId = "product-reviews";
+
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-6 sm:py-8 space-y-10">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-8">
       {/* উপরের প্রোডাক্ট গ্যালারি ও ইনফো */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 bg-white rounded-2xl border border-gray-200 p-4 sm:p-6 shadow-xs">
-        {/* বাম পাশে ইমেজ গ্যালারি */}
-        <div className="lg:col-span-6 space-y-3">
-          <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-gray-100 border border-gray-100">
-            <Image
-              src={optimizeCloudinaryUrl(selectedImage, 900)}
-              alt={product.name}
-              fill
-              loading="eager"
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover"
-            />
-            {discountPercent > 0 && (
-              <span className="absolute top-3 left-3 bg-red-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg shadow">
-                -{formatDigits(discountPercent)}% {t("ছাড়", "off")}
-              </span>
-            )}
-            {images.length > 1 && (
-              <button
-                type="button"
-                onClick={() => setImageIndex((selectedImageIndex + 1) % images.length)}
-                aria-label={t("পরের ছবি দেখুন", "Show next image")}
-                className="group absolute inset-0 flex cursor-pointer items-end justify-end p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-600"
-              >
-                <span className="grid size-9 place-items-center rounded-full bg-white/90 text-gray-900 shadow-sm group-hover:bg-white">
-                  <ChevronRight aria-hidden="true" className="size-5" />
-                </span>
-              </button>
-            )}
-          </div>
-
-          {images.length > 1 && (
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              {images.map((img, idx) => (
+      <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-3 shadow-xs sm:space-y-5 sm:p-6">
+        <nav
+          aria-label={t("পেজের অবস্থান", "Breadcrumb")}
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-600"
+        >
+          <Link href="/" className="hover:text-orange-700">{t("হোম", "Home")}</Link>
+          <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-gray-400" />
+          {product.category ? (
+            <Link href={`/category/${product.category.slug}`} className="hover:text-orange-700">
+              {product.category.name}
+            </Link>
+          ) : (
+            <Link href="/products" className="hover:text-orange-700">{t("সব পণ্য", "Products")}</Link>
+          )}
+          <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-gray-400" />
+          <span aria-current="page" className="min-w-0 flex-1 truncate font-semibold text-gray-800">{product.name}</span>
+        </nav>
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-8">
+          {/* বাম পাশে ইমেজ গ্যালারি */}
+          <div className="lg:col-span-6 space-y-3">
+            <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-gray-100 bg-gray-50">
+              <Image
+                src={optimizeCloudinaryUrl(selectedImage, 900)}
+                alt={product.name}
+                fill
+                loading="eager"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-contain"
+              />
+              {images.length > 1 && (
                 <button
-                  key={img.id || idx}
                   type="button"
-                  onClick={() => setImageIndex(idx)}
-                  aria-pressed={selectedImageIndex === idx}
-                  className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden border-2 shrink-0 transition-all ${
-                    selectedImageIndex === idx
-                      ? "border-orange-500"
-                      : "border-gray-200 opacity-75 hover:opacity-100"
-                  }`}
+                  onClick={() => setImageIndex((selectedImageIndex + 1) % images.length)}
+                  aria-label={t("পরের ছবি দেখুন", "Show next image")}
+                  className="group absolute inset-0 flex cursor-pointer items-end justify-end p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-600"
                 >
-                  <Image
-                    src={optimizeCloudinaryUrl(img.url, 200)}
-                    alt={`${product.name} ${t("ছবি", "image")} ${idx + 1}`}
-                    fill
-                    sizes="80px"
-                    className="object-cover"
-                  />
+                  <span className="grid size-9 place-items-center rounded-full bg-white/90 text-gray-900 shadow-sm group-hover:bg-white">
+                    <ChevronRight aria-hidden="true" className="size-5" />
+                  </span>
                 </button>
-              ))}
+              )}
             </div>
-          )}
-        </div>
 
-        {/* ডান পাশে প্রোডাক্ট ডিটেইলস ও বাটন */}
-        <div className="lg:col-span-6 flex flex-col space-y-4">
-          <div className="flex items-center gap-2 flex-wrap">
-            {product.category && (
-              <Link
-                href={`/category/${product.category.slug}`}
-                className="text-xs font-semibold text-orange-600 bg-orange-50 px-2.5 py-1 rounded-md hover:bg-orange-100"
-              >
-                {product.category.name}
-              </Link>
+            {images.length > 1 && (
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                {images.map((img, idx) => (
+                  <button
+                    key={img.id || idx}
+                    type="button"
+                    onClick={() => setImageIndex(idx)}
+                    aria-pressed={selectedImageIndex === idx}
+                    className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden border-2 shrink-0 transition-all ${
+                      selectedImageIndex === idx
+                        ? "border-orange-500"
+                        : "border-gray-200 opacity-75 hover:opacity-100"
+                    }`}
+                  >
+                    <Image
+                      src={optimizeCloudinaryUrl(img.url, 200)}
+                      alt={`${product.name} ${t("ছবি", "image")} ${idx + 1}`}
+                      fill
+                      sizes="80px"
+                      className="object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
             )}
-            <span className={`text-xs font-semibold px-2.5 py-1 rounded-md ${stockBadge.className}`}>
-              {t(stockBadge.label, stockLabelEn)}
-            </span>
           </div>
 
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 leading-snug">
-            {product.name}
-          </h1>
+          {/* ডান পাশে প্রোডাক্ট ডিটেইলস ও বাটন */}
+          <div className="min-w-0 space-y-4 lg:col-span-6">
+            <h1 className="text-2xl font-extrabold leading-tight text-gray-950 sm:text-3xl">
+              {product.name}
+            </h1>
 
-          {/* প্রাইস */}
-          <div className="flex items-baseline gap-3" aria-live="polite">
-            <span className="text-2xl sm:text-3xl font-bold text-orange-600">
-              {formatPrice(effectivePrice, language)}
-            </span>
-            {salePrice && salePrice < basePrice && (
-              <span className="text-base text-gray-400 line-through">
-                {formatPrice(basePrice, language)}
-              </span>
+            {(canLinkReviews || product.brand) && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-700">
+                {canLinkReviews && (
+                  <a href={`#${reviewsId}`} className="inline-flex items-center gap-1.5 font-semibold hover:text-orange-700">
+                    <Star aria-hidden="true" className={`size-4 text-amber-600 ${reviewCount ? "fill-amber-400" : ""}`} />
+                    {averageRating && <span>{formatDigits(averageRating)}/{formatDigits(5)}</span>}
+                    <span className="underline decoration-gray-300 underline-offset-3">
+                      {t("রিভিউ", "Reviews")} ({formatDigits(reviewCount)})
+                    </span>
+                  </a>
+                )}
+                {product.brand && <span>{t("ব্র্যান্ড", "Brand")}: <strong>{product.brand}</strong></span>}
+              </div>
             )}
-            <span className="text-sm text-gray-600">{t("প্রতি পিস", "per item")}</span>
-          </div>
 
-          {product.shortDesc && (
-            <p className="text-sm text-gray-600 leading-relaxed">
-              {product.shortDesc}
-            </p>
-          )}
+            {product.shortDesc && (
+              <p className="text-sm text-gray-600 leading-relaxed">
+                {product.shortDesc}
+              </p>
+            )}
 
-          {variantPicker}
+            <div className="space-y-3 rounded-2xl border border-orange-100 bg-orange-50/45 p-3 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2" aria-live="polite">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span className="text-3xl font-extrabold text-orange-700 sm:text-4xl">
+                    {formatPrice(effectivePrice, language)}
+                  </span>
+                {savings > 0 && (
+                    <del className="text-sm text-gray-500 sm:text-base">{formatPrice(basePrice, language)}</del>
+                  )}
+                  <span className="text-xs text-gray-600">{t("প্রতি পিস", "per item")}</span>
+                </div>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${stockBadge.className}`}>
+                  {t(stockBadge.label, stockLabelEn)}
+                </span>
+              </div>
 
-          {quantityControls}
+              {savings > 0 && (
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-orange-800">
+                  <Tag aria-hidden="true" className="size-4 shrink-0" />
+                  {t("প্রতি পিসে সাশ্রয়", "Save per item")} {formatPrice(savings, language)}
+                </p>
+              )}
 
-          {/* অ্যাকশন বাটন */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
-            <button
-              type="button"
-              disabled={cannotOrder}
-              onClick={handleOrderNow}
-              className="h-12 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 text-white font-bold text-sm sm:text-base rounded-xl flex items-center justify-center gap-2 shadow-sm transition-colors"
-            >
-              <Zap className="w-4 h-4" />
-              <span>
-                {isOutOfStock
-                  ? orderUnavailableMessage
-                  : t("এখনই অর্ডার করুন (COD)", "Order now (COD)")}
-              </span>
-            </button>
+              {variantPicker}
+              <div className="border-t border-orange-100 pt-2">{quantityControls}</div>
 
-            <button
-              type="button"
-              disabled={cannotOrder}
-              onClick={handleAddToCart}
-              className="h-12 bg-gray-900 hover:bg-gray-800 disabled:bg-gray-300 text-white font-bold text-sm sm:text-base rounded-xl flex items-center justify-center gap-2 transition-colors"
-            >
-              <ShoppingCart className="w-4 h-4" />
-              <span>{t("কার্টে যোগ করুন", "Add to cart")}</span>
-            </button>
-          </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={cannotOrder}
+                  onClick={handleOrderNow}
+                  className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-orange-700 px-2 py-2 text-center text-sm font-bold text-white shadow-sm transition-colors hover:bg-orange-800 disabled:bg-gray-300 disabled:text-gray-700 sm:gap-2 sm:text-base"
+                >
+                  <Zap aria-hidden="true" className="size-4 shrink-0" />
+                  <span>
+                    {isOutOfStock
+                      ? orderUnavailableMessage
+                      : t("এখনই অর্ডার করুন", "Order now")}
+                  </span>
+                </button>
 
-          {/* ডেলিভারি তথ্য বক্স */}
-          <div className="mt-auto pt-4 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs text-gray-600">
-            <div className="flex items-center gap-2 bg-gray-50 p-3 rounded-xl">
-              <Truck className="w-4 h-4 text-orange-600 shrink-0" />
-              <span>
-                {t("ঢাকায়", "Dhaka")} {formatPrice(settings?.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka, language)},{" "}
-                {t("ঢাকার বাইরে", "outside Dhaka")}{" "}
-                {formatPrice(settings?.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside, language)}
-              </span>
+                <button
+                  type="button"
+                  disabled={cannotOrder}
+                  onClick={handleAddToCart}
+                  className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-gray-300 bg-white px-2 py-2 text-center text-sm font-bold text-gray-900 transition-colors hover:border-orange-300 hover:text-orange-800 disabled:bg-gray-100 disabled:text-gray-500 sm:gap-2 sm:text-base"
+                >
+                  <ShoppingCart aria-hidden="true" className="size-4 shrink-0" />
+                  <span>{t("কার্টে যোগ করুন", "Add to cart")}</span>
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2 bg-gray-50 p-3 rounded-xl">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>{t("পণ্য হাতে পেয়ে যাচাই করে টাকা দিন", "Pay after receiving and checking your order")}</span>
+
+            <a
+              href={`tel:${hotline}`}
+              className="flex min-h-11 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-800 transition-colors hover:border-orange-300 hover:text-orange-800"
+            >
+              <Phone aria-hidden="true" className="size-4 shrink-0 text-orange-700" />
+              {t("ফোনে অর্ডার", "Order by phone")}
+              <span className="font-bold tabular-nums">{formatDigits(hotline)}</span>
+            </a>
+
+            <div className="space-y-2 text-xs text-gray-700">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-gray-50 px-3 py-2.5">
+                <div className="flex items-center gap-2">
+                  <Truck className="w-4 h-4 text-orange-600 shrink-0" />
+                  <span>
+                    {t("ঢাকায়", "Dhaka")} {formatPrice(settings?.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka, language)},{" "}
+                    {t("ঢাকার বাইরে", "outside Dhaka")}{" "}
+                    {formatPrice(settings?.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside, language)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{t("পণ্য দেখে টাকা দিন", "Check your order before paying")}</span>
+                </div>
+              </div>
+              <DeliveryEstimate />
             </div>
-            <DeliveryEstimate />
           </div>
         </div>
       </div>
@@ -473,6 +519,7 @@ export default function ProductDetailClient({
           <ProductLandingRenderer
             sections={product.landingSections || []}
             productId={product.id}
+            reviewsId={reviewsId}
           />
 
           {!hasHiddenOrderForm && (
@@ -498,8 +545,7 @@ export default function ProductDetailClient({
       )}
 
       {/* ল্যান্ডিং সেকশনে REVIEWS ব্লক না থাকলে নিচে রিভিউ দেখাবে */}
-      {(!product.landingEnabled || !hasReviewSectionConfigured) &&
-        <ProductReviewsSection productId={product.id} />}
+      {showDefaultReviews && <ProductReviewsSection id={reviewsId} productId={product.id} />}
     </div>
   );
 }

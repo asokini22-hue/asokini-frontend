@@ -27,7 +27,7 @@ function getSectionContent(section) {
   return section?.content || section?.data || {};
 }
 
-function renderSection(section, index, productId) {
+function renderSection(section, index, productId, reviewsId) {
   const type = getSectionType(section);
   const content = getSectionContent(section);
   const key = section?.id || `${type}-${index}`;
@@ -148,6 +148,7 @@ function renderSection(section, index, productId) {
       return (
         <ProductReviewsSection
           key={key}
+          id={reviewsId}
           productId={productId}
           themeContent={content}
         />
@@ -202,8 +203,16 @@ function renderSection(section, index, productId) {
   }
 }
 
-export default function ProductLandingRenderer({ sections = [], productId }) {
+export default function ProductLandingRenderer({ sections = [], productId, reviewsId }) {
   if (!Array.isArray(sections)) return null;
+
+  const reviewIndex = reviewsId
+    ? sections.findIndex((section) =>
+        getSectionType(section) === "REVIEWS" &&
+        section.isVisible !== false &&
+        section.visible !== false
+      )
+    : -1;
 
   return (
     <div className="space-y-6">
@@ -212,7 +221,7 @@ export default function ProductLandingRenderer({ sections = [], productId }) {
           return null;
         }
 
-        return renderSection(section, index, productId);
+        return renderSection(section, index, productId, index === reviewIndex ? reviewsId : undefined);
       })}
     </div>
   );
