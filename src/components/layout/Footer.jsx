@@ -2,10 +2,6 @@
 
 import Link from "next/link";
 import {
-  Banknote,
-  ShieldCheck,
-  Truck,
-  RefreshCw,
   Phone,
   MessageCircle,
   Send,
@@ -52,36 +48,7 @@ export default function Footer({ settings, setting }) {
       {/* হালকা কমলা টপ গ্লো লাইন */}
       <div className="h-1 w-full bg-gradient-to-r from-orange-600 via-amber-500 to-orange-600" />
 
-      {/* লেয়ার ১: টপ ট্রাস্ট ও সার্ভিস স্ট্রিপ */}
-      <div className="border-b border-slate-800/80 bg-slate-900/60">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {TRUST_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.title}
-                  className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.06] hover:border-orange-500/30 transition-colors"
-                >
-                  <span className="w-10 h-10 rounded-xl bg-orange-500/15 text-orange-400 flex items-center justify-center shrink-0">
-                    <Icon className="w-5 h-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="text-xs sm:text-sm font-bold text-white leading-snug">
-                      {t(item.title, item.titleEn)}
-                    </h3>
-                    <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 leading-snug">
-                      {t(item.desc, item.descEn)}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* লেয়ার ২: মেইন ৪-কলাম স্মার্ট গ্রিড */}
+      {/* লেয়ার ১: মেইন ৪-কলাম স্মার্ট গ্রিড */}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 py-10 sm:py-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
           {/* কলাম ১: ব্র্যান্ড ও সরাসরি যোগাযোগ (৪ কলাম স্প্যান) */}
@@ -214,7 +181,7 @@ export default function Footer({ settings, setting }) {
         </div>
       </div>
 
-      {/* লেয়ার ৩: বটম বার */}
+      {/* লেয়ার ২: বটম বার */}
       <div className="border-t border-slate-800/80">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <p>
