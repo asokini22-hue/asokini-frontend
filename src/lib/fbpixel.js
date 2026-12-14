@@ -26,6 +26,8 @@ export function configurePixel(pixelId) {
 
   // The app sends one PageView per route change.
   window.fbq.disablePushState = true;
+  // Checkout events are sent explicitly after the order API succeeds.
+  window.fbq("set", "autoConfig", false, pixelId);
   window.fbq("init", pixelId);
   initializedPixels.add(pixelId);
 }

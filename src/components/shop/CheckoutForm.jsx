@@ -207,19 +207,34 @@ export default function CheckoutForm({
               })),
       });
 
-      // Purchase ইভেন্ট (যদি সেটিংস ORDER_CONFIRMED না থাকে, তবে ব্রাউজার থেকেও একই eventId দিয়ে যাবে)
-      if (createdOrder?.orderNumber && settings?.purchaseEventOn !== "ORDER_CONFIRMED") {
+      // Use the API's saved total and the same event ID as Meta Conversions API.
+      const purchaseValue = Number(createdOrder?.total);
+      if (
+        createdOrder?.orderNumber &&
+        createdOrder.total != null &&
+        Number.isFinite(purchaseValue) &&
+        purchaseValue >= 0 &&
+        settings?.purchaseEventOn !== "ORDER_CONFIRMED"
+      ) {
+        const purchasedItems = createdOrder.items?.length ? createdOrder.items : orderItems;
+        const contents = purchasedItems.map((item) => ({
+          id: item.productId,
+          quantity: Number(item.quantity),
+          item_price: Number(item.unitPrice ?? item.price),
+        }));
+
         trackEvent(
           "Purchase",
           {
-            value: Number(createdOrder.total ?? total),
+            value: purchaseValue,
             currency: "BDT",
             order_id: createdOrder.orderNumber,
-            content_ids: orderItems.map((i) => i.productId),
+            content_ids: contents.map((item) => item.id),
             content_type: "product",
-            num_items: orderItems.reduce((sum, item) => sum + Number(item.quantity), 0),
+            contents,
+            num_items: contents.reduce((sum, item) => sum + item.quantity, 0),
           },
-          eventId
+          createdOrder.metaEventId || eventId
         );
       }
 
