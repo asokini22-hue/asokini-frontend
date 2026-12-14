@@ -25,6 +25,7 @@ import {
 import { trackEvent } from "@/lib/fbpixel";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import LanguageToggle from "@/components/shared/LanguageToggle";
+import actionStyles from "./ProductDetailActions.module.css";
 
 export default function ProductDetailClient({
   product,
@@ -456,7 +457,7 @@ export default function ProductDetailClient({
                   type="button"
                   disabled={cannotOrder}
                   onClick={handleOrderNow}
-                  className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-orange-700 px-2 py-2 text-center text-sm font-bold text-white shadow-sm transition-colors hover:bg-orange-800 disabled:bg-gray-300 disabled:text-gray-700 sm:gap-2 sm:text-base"
+                  className={`${actionStyles.action} ${actionStyles.order} flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-sm font-bold sm:gap-2 sm:text-base`}
                 >
                   <Zap aria-hidden="true" className="size-4 shrink-0" />
                   <span>
@@ -470,7 +471,7 @@ export default function ProductDetailClient({
                   type="button"
                   disabled={cannotOrder}
                   onClick={handleAddToCart}
-                  className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-gray-300 bg-white px-2 py-2 text-center text-sm font-bold text-gray-900 transition-colors hover:border-orange-300 hover:text-orange-800 disabled:bg-gray-100 disabled:text-gray-500 sm:gap-2 sm:text-base"
+                  className={`${actionStyles.action} ${actionStyles.cart} flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-sm font-bold sm:gap-2 sm:text-base`}
                 >
                   <ShoppingCart aria-hidden="true" className="size-4 shrink-0" />
                   <span>{t("কার্টে যোগ করুন", "Add to cart")}</span>
@@ -480,9 +481,9 @@ export default function ProductDetailClient({
 
             <a
               href={`tel:${hotline}`}
-              className="flex min-h-11 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-800 transition-colors hover:border-orange-300 hover:text-orange-800"
+              className={`${actionStyles.action} ${actionStyles.phone} flex min-h-11 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl px-3 py-2 text-sm font-semibold`}
             >
-              <Phone aria-hidden="true" className="size-4 shrink-0 text-orange-700" />
+              <Phone aria-hidden="true" className="size-4 shrink-0" />
               {t("ফোনে অর্ডার", "Order by phone")}
               <span className="font-bold tabular-nums">{formatDigits(hotline)}</span>
             </a>
