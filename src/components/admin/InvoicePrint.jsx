@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { Printer, X } from "lucide-react";
-import { formatPrice, toBanglaDigits } from "@/lib/utils";
+import { formatDeliveryCharge, formatPrice, toBanglaDigits } from "@/lib/utils";
 
 export default function InvoicePrint({ order, settings, onClose }) {
   const printAreaRef = useRef(null);
@@ -206,7 +206,7 @@ export default function InvoicePrint({ order, settings, onClose }) {
               </div>
               <div className="summary-row flex justify-between text-gray-700">
                 <span>ডেলিভারি চার্জ:</span>
-                <span>{formatPrice(order.deliveryCharge)}</span>
+                <span>{formatDeliveryCharge(order.deliveryCharge)}</span>
               </div>
               <div className="summary-row summary-total flex justify-between font-bold text-base text-gray-900 border-t-2 border-gray-900 pt-1.5 mt-1.5">
                 <span>সর্বমোট (COD):</span>

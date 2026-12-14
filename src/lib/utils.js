@@ -27,6 +27,14 @@ export function formatPrice(amount, language = "bn") {
   return `৳${language === "en" ? formatted : toBanglaDigits(formatted)}`;
 }
 
+export function formatDeliveryCharge(amount, language = "bn") {
+  const formatted = formatPrice(amount, language);
+  if (amount === 0 || amount === "0") {
+    return language === "en" ? `Free (${formatted})` : `ফ্রি (${formatted})`;
+  }
+  return formatted;
+}
+
 // ডিসকাউন্ট পার্সেন্টেজ হিসাব
 export function getDiscountPercent(basePrice, salePrice) {
   if (!basePrice || !salePrice || salePrice >= basePrice) return 0;

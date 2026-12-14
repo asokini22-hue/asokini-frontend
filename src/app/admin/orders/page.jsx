@@ -23,7 +23,7 @@ import {
 } from "@/services/admin.service";
 import { useSettings } from "@/hooks/useSettings";
 import InvoicePrint from "@/components/admin/InvoicePrint";
-import { formatPrice, toBanglaDigits } from "@/lib/utils";
+import { formatDeliveryCharge, formatPrice, toBanglaDigits } from "@/lib/utils";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 
 const STATUS_TABS = [
@@ -331,7 +331,7 @@ function AdminOrdersContent() {
                     ))}
                     <div className="pt-1.5 mt-1.5 border-t border-gray-200 flex justify-between text-xs text-gray-500">
                       <span>{t("ডেলিভারি চার্জ", "Delivery charge")} ({order.deliveryZone})</span>
-                      <span>{formatPrice(order.deliveryCharge, language)}</span>
+                      <span>{formatDeliveryCharge(order.deliveryCharge, language)}</span>
                     </div>
                   </div>
                 </div>
