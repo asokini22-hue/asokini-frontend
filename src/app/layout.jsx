@@ -1,8 +1,11 @@
 import { Anek_Bangla } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import ReactQueryProvider from "@/components/shared/ReactQueryProvider";
 import { LanguageProvider } from "@/components/shared/LanguageProvider";
 import NextTopLoader from "nextjs-toploader";
+
+const GTM_ID = "GTM-T4WD5JW4";
 
 const anekBangla = Anek_Bangla({
   subsets: ["bengali", "latin"],
@@ -30,6 +33,26 @@ export default function RootLayout({ children }) {
   return (
     <html lang="bn" className={anekBangla.variable} data-scroll-behavior="smooth">
       <body className={`${anekBangla.className} antialiased bg-gray-50 text-gray-900`}>
+        <noscript>
+          <iframe
+            src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
+            title="Google Tag Manager"
+            width={0}
+            height={0}
+            hidden
+          />
+        </noscript>
+        <Script id="google-tag-manager" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            window.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
+
+            const gtmScript = document.createElement("script");
+            gtmScript.async = true;
+            gtmScript.src = "https://www.googletagmanager.com/gtm.js?id=${GTM_ID}";
+            document.head.appendChild(gtmScript);
+          `}
+        </Script>
         <NextTopLoader
           color="#f97316"
           height={3}
