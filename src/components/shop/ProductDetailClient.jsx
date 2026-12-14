@@ -28,6 +28,11 @@ import LanguageToggle from "@/components/shared/LanguageToggle";
 const purchaseActionClasses =
   "group cursor-pointer text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:transition motion-safe:duration-200 motion-safe:not-disabled:hover:-translate-y-0.5 motion-safe:not-disabled:hover:shadow-md motion-safe:focus-visible:-translate-y-0.5 motion-safe:not-disabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-gray-200 disabled:bg-none disabled:text-gray-600 disabled:shadow-none";
 
+const airPumpOptions = [
+  { id: "digital", label: "Digital", labelBn: "ডিজিটাল", price: 1850 },
+  { id: "analog", label: "Analog", labelBn: "অ্যানালগ", price: 1750 },
+];
+
 export default function ProductDetailClient({
   product,
   settings,
@@ -52,26 +57,69 @@ export default function ProductDetailClient({
   const hasVariants = variants.length > 0;
 
   const [selectedVariantId, setSelectedVariantId] = useState(null);
-  const selectedVariant = variants.find((variant) => variant.id === selectedVariantId)
-    ?? variants.find((variant) => variant.stock > 0)
-    ?? variants[0];
+  const [selectedPumpType, setSelectedPumpType] = useState("analog");
+  const isAirPumpPage = !focusedMode && product.slug === "car-air-pump";
+  const pumpOptions = isAirPumpPage
+    ? airPumpOptions.map((option) => ({
+        ...option,
+        variant: variants.find((variant) => variant.name?.trim().toLowerCase() === option.id),
+      }))
+    : [];
+  const selectedPumpOption = pumpOptions.find((option) => option.id === selectedPumpType);
+  const selectedVariant = isAirPumpPage
+    ? selectedPumpOption?.variant
+    : variants.find((variant) => variant.id === selectedVariantId)
+      ?? variants.find((variant) => variant.stock > 0)
+      ?? variants[0];
   const [requestedQuantity, setQuantity] = useState(1);
+
+  // The existing product can still be sold as Analog while it has no variant records.
+  const useBaseAnalog = selectedPumpOption?.id === "analog" && !hasVariants &&
+    Number(product.salePrice ?? product.basePrice) === selectedPumpOption.price;
+  const pumpOptionUnavailable = isAirPumpPage && !selectedVariant && !useBaseAnalog;
 
   // দাম ও ডিসকাউন্ট হিসাব
   const basePrice = hasVariants ? selectedVariant?.price : product?.basePrice;
   const salePrice = hasVariants ? selectedVariant?.salePrice : product?.salePrice;
-  const effectivePrice = salePrice ?? basePrice ?? 0;
+  const effectivePrice = pumpOptionUnavailable
+    ? selectedPumpOption.price
+    : salePrice ?? basePrice ?? 0;
   const savings = Number(basePrice) - Number(effectivePrice);
 
   const availableStock = hasVariants ? selectedVariant?.stock ?? 0 : product?.stock ?? 0;
-  const isOutOfStock =
-    !product.allowPreorder && (hasVariants ? availableStock <= 0 : product.stockStatus === "OUT_OF_STOCK");
-  const orderUnavailableMessage = isOutOfStock ? t("স্টক নেই", "Out of stock") : null;
+  const isOutOfStock = pumpOptionUnavailable ||
+    (!product.allowPreorder && (hasVariants ? availableStock <= 0 : product.stockStatus === "OUT_OF_STOCK"));
+  const orderUnavailableMessage = pumpOptionUnavailable
+    ? t("এই ধরনটি এখন অর্ডার করা যাবে না", "This model is currently unavailable")
+    : isOutOfStock ? t("স্টক নেই", "Out of stock") : null;
   const cannotOrder = Boolean(orderUnavailableMessage);
   const maxQuantity = product.allowPreorder ? 50 : Math.max(1, Math.min(50, availableStock));
   const quantity = Math.min(requestedQuantity, maxQuantity);
   const itemsTotal = effectivePrice * quantity;
-  const variantPicker = (
+  const variantPicker = isAirPumpPage ? (
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-semibold text-gray-800">
+        {t("মডেল বেছে নিন", "Choose model")}
+      </legend>
+      <div className="grid grid-cols-2 gap-2">
+        {pumpOptions.map(({ id, labelBn, label, price, variant }) => {
+          const selected = selectedPumpType === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => setSelectedPumpType(id)}
+              className={`flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-xl border px-3 py-2 text-left text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${selected ? "border-orange-500 bg-orange-100 text-orange-900" : "border-gray-300 bg-white text-gray-800 hover:border-orange-400"}`}
+            >
+              <span>{t(labelBn, label)}</span>
+              <span>{formatPrice(variant?.salePrice ?? variant?.price ?? price, language)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  ) : (
     <ProductVariantPicker
       variants={variants}
       selected={selectedVariant}
