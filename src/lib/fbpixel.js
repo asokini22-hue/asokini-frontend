@@ -40,13 +40,29 @@ export function generateEventId() {
 }
 
 export function trackEvent(name, options = {}, eventId = null) {
-  if (typeof window === "undefined" || !activePixelId || !window.fbq) return;
+  if (typeof window === "undefined" || !activePixelId) return;
 
-  if (eventId) {
-    window.fbq("trackSingle", activePixelId, name, options, { eventID: eventId });
-  } else {
-    window.fbq("trackSingle", activePixelId, name, options);
+  const id = eventId || generateEventId();
+  try {
+    window.fbq?.("trackSingle", activePixelId, name, options, { eventID: id });
+  } catch {
+    // A blocked or broken browser pixel must not interrupt checkout.
   }
+
+  // The order API sends Purchase from the saved order and controls its timing.
+  if (name === "Purchase") return;
+
+  void fetch("/api/meta/events", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name,
+      id,
+      pathname: window.location.pathname,
+      details: options,
+    }),
+    keepalive: true,
+  }).catch(() => {});
 }
 
 // ব্রাউজার থেকে Meta-র _fbp ও _fbc কুকি পড়া (চেকআউটে ব্যাকএন্ডে পাঠানোর জন্য)
