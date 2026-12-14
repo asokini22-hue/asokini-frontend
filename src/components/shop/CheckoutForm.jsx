@@ -250,10 +250,13 @@ export default function CheckoutForm({
 
       toast.success(t("আপনার অর্ডারটি সফলভাবে গ্রহণ করা হয়েছে!", "Your order has been received successfully!"));
 
-      const query = new URLSearchParams({
-        orderNumber: createdOrder?.orderNumber || "",
-        total: String(createdOrder?.total ?? total),
-      }).toString();
+      const query = new URLSearchParams({ orderNumber: createdOrder?.orderNumber || "" });
+      for (const field of ["subtotal", "deliveryCharge", "total"]) {
+        const amount = createdOrder?.[field];
+        if (amount != null && Number.isFinite(Number(amount))) {
+          query.set(field, String(amount));
+        }
+      }
 
       router.push(`/order-success?${query}`);
     } catch (error) {

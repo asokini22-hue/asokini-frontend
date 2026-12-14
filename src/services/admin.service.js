@@ -30,6 +30,8 @@ export const getAdminOrders = (params = {}) =>
   apiClient.get("/admin/orders", { params });
 export const confirmAdminOrder = (id) =>
   apiClient.patch(`/admin/orders/${id}/confirm`);
+export const updateAdminOrderDeliveryCharge = (id, freeDelivery) =>
+  apiClient.patch(`/admin/orders/${id}/delivery-charge`, { freeDelivery });
 export const updateAdminOrderStatus = (id, payload) =>
   apiClient.patch(`/admin/orders/${id}/status`, payload);
 

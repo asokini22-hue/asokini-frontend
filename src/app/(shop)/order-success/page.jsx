@@ -5,13 +5,15 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, PackageSearch, ShoppingBag, Copy } from "lucide-react";
 import { toast } from "sonner";
-import { formatPrice } from "@/lib/utils";
+import { formatDeliveryCharge, formatPrice } from "@/lib/utils";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 
 function OrderSuccessContent() {
   const { t, language } = useLanguage();
   const searchParams = useSearchParams();
   const orderNumber = searchParams.get("orderNumber") || "";
+  const subtotal = searchParams.get("subtotal");
+  const deliveryCharge = searchParams.get("deliveryCharge");
   const total = searchParams.get("total");
 
   const handleCopy = () => {
@@ -55,11 +57,25 @@ function OrderSuccessContent() {
                 <Copy className="w-4 h-4" />
               </button>
             </div>
-            {total && (
-              <p className="text-sm font-semibold text-gray-800 mt-2">
-                {t("মোট পরিশোধযোগ্য (COD):", "Total due (COD):")}{" "}
-                {formatPrice(total, language)}
-              </p>
+            {total !== null && (
+              <dl className="mt-3 space-y-1.5 text-sm text-gray-800">
+                {subtotal !== null && (
+                  <div className="flex justify-between gap-3">
+                    <dt>{t("পণ্যের মোট দাম", "Items subtotal")}</dt>
+                    <dd>{formatPrice(subtotal, language)}</dd>
+                  </div>
+                )}
+                {deliveryCharge !== null && (
+                  <div className="flex justify-between gap-3">
+                    <dt>{t("ডেলিভারি চার্জ", "Delivery charge")}</dt>
+                    <dd>{formatDeliveryCharge(deliveryCharge, language)}</dd>
+                  </div>
+                )}
+                <div className="flex justify-between gap-3 font-semibold">
+                  <dt>{t("মোট পরিশোধযোগ্য (COD)", "Total due (COD)")}</dt>
+                  <dd>{formatPrice(total, language)}</dd>
+                </div>
+              </dl>
             )}
           </div>
         )}

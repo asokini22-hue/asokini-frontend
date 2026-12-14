@@ -19,6 +19,7 @@ import {
 import {
   getAdminOrders,
   confirmAdminOrder,
+  updateAdminOrderDeliveryCharge,
   updateAdminOrderStatus,
 } from "@/services/admin.service";
 import { useSettings } from "@/hooks/useSettings";
@@ -108,6 +109,24 @@ function AdminOrdersContent() {
     },
   });
 
+  const deliveryChargeMutation = useMutation({
+    mutationFn: ({ id, freeDelivery }) => updateAdminOrderDeliveryCharge(id, freeDelivery),
+    onSuccess: ({ data: updatedOrder }) => {
+      queryClient.setQueriesData({ queryKey: ["admin-orders"] }, (current) =>
+        Array.isArray(current?.data)
+          ? { ...current, data: current.data.map((order) => order.id === updatedOrder.id ? updatedOrder : order) }
+          : current
+      );
+      setInvoiceOrder((order) => order?.id === updatedOrder.id ? updatedOrder : order);
+      invalidateOrders();
+      toast.success(t("ডেলিভারি চার্জ আপডেট হয়েছে।", "Delivery charge updated."));
+    },
+    onError: (err) => {
+      invalidateOrders();
+      toast.error(err?.message || t("ডেলিভারি চার্জ আপডেট করা যায়নি।", "Could not update the delivery charge."));
+    },
+  });
+
   // অন্যান্য স্ট্যাটাস আপডেট
   const statusMutation = useMutation({
     mutationFn: ({ id, payload }) => updateAdminOrderStatus(id, payload),
@@ -174,7 +193,7 @@ function AdminOrdersContent() {
     });
   };
 
-  const isBusy = confirmMutation.isPending || statusMutation.isPending;
+  const isBusy = confirmMutation.isPending || statusMutation.isPending || deliveryChargeMutation.isPending;
 
   return (
     <div className="space-y-5">
@@ -245,6 +264,7 @@ function AdminOrdersContent() {
           {orders.map((order) => {
             const badge = STATUS_BADGE[order.status] || STATUS_BADGE.PENDING;
             const nextStatuses = ALLOWED_NEXT[order.status] || [];
+            const freeDelivery = Number(order.deliveryCharge) === 0;
 
             return (
               <div
@@ -329,10 +349,24 @@ function AdminOrdersContent() {
                         </span>
                       </div>
                     ))}
-                    <div className="pt-1.5 mt-1.5 border-t border-gray-200 flex justify-between text-xs text-gray-500">
+                    <div className="pt-1.5 mt-1.5 border-t border-gray-200 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
                       <span>{t("ডেলিভারি চার্জ", "Delivery charge")} ({order.deliveryZone})</span>
                       <span>{formatDeliveryCharge(order.deliveryCharge, language)}</span>
                     </div>
+                    {order.status === "PENDING" && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => deliveryChargeMutation.mutate({ id: order.id, freeDelivery: !freeDelivery })}
+                          className="min-h-8 rounded-lg border border-orange-200 px-2.5 text-xs font-semibold text-orange-800 hover:bg-orange-50 disabled:opacity-50"
+                        >
+                          {freeDelivery
+                            ? t("স্বাভাবিক চার্জ ফেরান", "Restore standard charge")
+                            : t("ডেলিভারি ফ্রি করুন", "Make delivery free")}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
 
