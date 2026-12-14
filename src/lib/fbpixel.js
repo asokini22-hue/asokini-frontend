@@ -3,16 +3,38 @@ export const FB_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID;
 const initializedPixels = new Set();
 let activePixelId = null;
 
+function hasPixelInitialization(fbq, pixelId) {
+  // An existing GTM Pixel may still be queued when the shop hydrates.
+  if (Array.isArray(fbq.queue) && fbq.queue.some(
+    (command) => command?.[0] === "init" && String(command[1]) === pixelId
+  )) {
+    return true;
+  }
+
+  try {
+    return fbq.getState?.()?.pixels?.some((pixel) => String(pixel?.id ?? pixel) === pixelId) ?? false;
+  } catch {
+    return false;
+  }
+}
+
 export function configurePixel(pixelId) {
   activePixelId = pixelId;
   if (!pixelId || initializedPixels.has(pixelId)) return;
 
   if (!window.fbq) {
-    function fbq() {
+    const requestedPixelIds = new Set();
+    function fbq(...args) {
+      if (args[0] === "init") {
+        const id = String(args[1]);
+        if (requestedPixelIds.has(id)) return;
+        requestedPixelIds.add(id);
+      }
+
       if (fbq.callMethod) {
-        fbq.callMethod.apply(fbq, arguments);
+        fbq.callMethod.apply(fbq, args);
       } else {
-        fbq.queue.push(arguments);
+        fbq.queue.push(args);
       }
     }
 
@@ -28,7 +50,9 @@ export function configurePixel(pixelId) {
   window.fbq.disablePushState = true;
   // Checkout events are sent explicitly after the order API succeeds.
   window.fbq("set", "autoConfig", false, pixelId);
-  window.fbq("init", pixelId);
+  if (!hasPixelInitialization(window.fbq, pixelId)) {
+    window.fbq("init", pixelId);
+  }
   initializedPixels.add(pixelId);
 }
 
