@@ -10,7 +10,6 @@ import { toast } from "sonner";
 import { Loader2, ShieldCheck, Truck, CheckCircle2 } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
 import { createCodOrder } from "@/services/order.service";
-import { BD_DISTRICTS } from "@/lib/districts";
 import { DEFAULT_DELIVERY_CHARGES, formatPrice, toBanglaDigits, optimizeCloudinaryUrl } from "@/lib/utils";
 import { generateEventId, getMetaCookies, trackEvent } from "@/lib/fbpixel";
 import { saveOrderToHistory } from "@/lib/orderHistory";
@@ -28,6 +27,12 @@ const BN_TO_EN_DIGITS = {
   "৮": "8",
   "৯": "9",
 };
+
+// The order API calculates the delivery charge from customer.district.
+const DELIVERY_OPTIONS = [
+  { district: "ঢাকা", label: "ঢাকার ভেতরে", englishLabel: "Inside Dhaka" },
+  { district: "ঢাকার বাইরে", label: "ঢাকার বাইরে", englishLabel: "Outside Dhaka" },
+];
 
 const normalizeBdPhone = (val) =>
   String(val ?? "")
@@ -52,8 +57,9 @@ const createCheckoutSchema = (t) =>
           t("সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)", "Enter a valid 11-digit mobile number (e.g. 017XXXXXXXX)")
         )
     ),
-    district: z.string().min(1, t("আপনার জেলা নির্বাচন করুন", "Select your district")),
-    area: z.string().trim().max(80).optional().or(z.literal("")),
+    district: z.enum(DELIVERY_OPTIONS.map(({ district }) => district), {
+      error: t("ডেলিভারি এলাকা নির্বাচন করুন", "Select a delivery area"),
+    }),
     address: z
       .string()
       .trim()
@@ -95,7 +101,6 @@ export default function CheckoutForm({
       name: "",
       phone: "",
       district: "ঢাকা",
-      area: "",
       address: "",
       note: "",
       website: "",
@@ -167,7 +172,7 @@ export default function CheckoutForm({
           phone: formData.phone, // ইতিমধ্যেই normalizeBdPhone দিয়ে ক্লিন করা
           address: formData.address,
           district: formData.district,
-          area: formData.area || "",
+          area: "",
           note: formData.note || "",
         },
         items: orderItems.map((item) => ({
@@ -320,42 +325,29 @@ export default function CheckoutForm({
           )}
         </div>
 
-        {/* জেলা ও এলাকা/থানা */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-1">
-              {t("জেলা", "District")} <span className="text-red-500">*</span>
-            </label>
-            <select
-              {...register("district")}
-              className="w-full h-11 px-3 rounded-xl border border-gray-300 bg-white text-sm focus:outline-none focus:border-orange-500"
-            >
-              {BD_DISTRICTS.map((dist) => (
-                <option key={dist} value={dist}>
-                  {dist}
-                </option>
-              ))}
-            </select>
-            {errors.district && (
-              <p className="text-xs text-red-600 mt-1">
-                {errors.district.message}
-              </p>
-            )}
+        <fieldset>
+          <legend className="mb-1 text-sm font-semibold text-gray-700">
+            {t("ডেলিভারি এলাকা", "Delivery area")}
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            {DELIVERY_OPTIONS.map(({ district, label, englishLabel }) => (
+              <label key={district} className="relative flex cursor-pointer">
+                <input
+                  type="radio"
+                  value={district}
+                  {...register("district")}
+                  className="peer sr-only"
+                />
+                <span className="flex min-h-11 w-full items-center justify-center rounded-xl border border-gray-300 px-2 py-2 text-center text-sm font-semibold text-gray-700 peer-checked:border-orange-500 peer-checked:bg-orange-50 peer-checked:text-orange-800 peer-focus-visible:ring-2 peer-focus-visible:ring-orange-500 peer-focus-visible:ring-offset-2">
+                  {t(label, englishLabel)}
+                </span>
+              </label>
+            ))}
           </div>
-
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-1">
-              {t("এলাকা / থানা", "Area / subdistrict")}{" "}
-              <span className="text-xs text-gray-400">{t("(ঐচ্ছিক)", "(optional)")}</span>
-            </label>
-            <input
-              type="text"
-              placeholder={t("যেমন: মিরপুর ১০ / সদর", "e.g. Mirpur 10 / Sadar")}
-              {...register("area")}
-              className="w-full h-11 px-3.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
-            />
-          </div>
-        </div>
+          {errors.district && (
+            <p className="mt-1 text-xs text-red-600">{errors.district.message}</p>
+          )}
+        </fieldset>
 
         {/* বিস্তারিত ঠিকানা */}
         <div>
@@ -364,7 +356,7 @@ export default function CheckoutForm({
           </label>
           <textarea
             rows={2}
-            placeholder={t("বাসা নং, রোড নং, গ্রাম/মহল্লা লিখুন...", "Enter house, road, village, or neighborhood details...")}
+            placeholder={t("বাসা/রোড, গ্রাম/মহল্লা, থানা ও জেলা লিখুন", "Enter house or road, village or neighborhood, subdistrict, and district")}
             {...register("address")}
             className="w-full p-3.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500 resize-none"
           />
