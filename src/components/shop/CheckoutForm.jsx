@@ -158,6 +158,9 @@ export default function CheckoutForm({
 
       const res = await createCodOrder(payload);
       const createdOrder = res?.data;
+      const savedItems = Array.isArray(createdOrder?.items) && createdOrder.items.length > 0
+        ? createdOrder.items
+        : null;
 
       saveOrderToHistory({
         ...createdOrder,
@@ -165,43 +168,64 @@ export default function CheckoutForm({
           createdOrder?.customer?.phone ??
           createdOrder?.phone ??
           formData.phone,
-        items:
-          Array.isArray(createdOrder?.items) && createdOrder.items.length > 0
-            ? createdOrder.items
-            : orderItems.map((item) => ({
-                productName: item.name,
-                quantity: item.quantity,
-              })),
+        items: savedItems ?? orderItems.map((item) => ({
+          productName: item.name,
+          quantity: item.quantity,
+        })),
       });
 
-      // Use the API's saved total and the same event ID as Meta Conversions API.
       const purchaseValue = Number(createdOrder?.total);
       if (
         createdOrder?.orderNumber &&
         createdOrder.total != null &&
         Number.isFinite(purchaseValue) &&
-        purchaseValue >= 0 &&
-        settings?.purchaseEventOn !== "ORDER_CONFIRMED"
+        purchaseValue >= 0
       ) {
-        const purchasedItems = createdOrder.items?.length ? createdOrder.items : orderItems;
-        const contents = purchasedItems.map((item) => ({
-          id: item.productId,
+        const items = (savedItems ?? orderItems).map((item) => ({
+          item_id: item.productId,
+          item_name: item.productName ?? item.name,
           quantity: Number(item.quantity),
-          item_price: Number(item.unitPrice ?? item.price),
+          price: Number(item.unitPrice ?? item.price),
         }));
 
-        trackPurchase(
-          {
-            value: purchaseValue,
-            currency: "BDT",
-            order_id: createdOrder.orderNumber,
-            content_ids: contents.map((item) => item.id),
-            content_type: "product",
-            contents,
-            num_items: contents.reduce((sum, item) => sum + item.quantity, 0),
-          },
-          createdOrder.metaEventId || eventId
-        );
+        const itemValue = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+        const shipping = Number(createdOrder.deliveryCharge ?? Math.max(0, purchaseValue - itemValue));
+
+        try {
+          window.dataLayer ||= [];
+          window.dataLayer.push({ ecommerce: null });
+          window.dataLayer.push({
+            event: "purchase",
+            ecommerce: {
+              transaction_id: createdOrder.orderNumber,
+              value: itemValue,
+              shipping,
+              currency: "BDT",
+              items,
+            },
+          });
+        } catch {
+          // Tag errors must not interrupt an order the API already accepted.
+        }
+
+        if (settings?.purchaseEventOn !== "ORDER_CONFIRMED") {
+          trackPurchase(
+            {
+              value: purchaseValue,
+              currency: "BDT",
+              order_id: createdOrder.orderNumber,
+              content_ids: items.map((item) => item.item_id),
+              content_type: "product",
+              contents: items.map((item) => ({
+                id: item.item_id,
+                quantity: item.quantity,
+                item_price: item.price,
+              })),
+              num_items: items.reduce((sum, item) => sum + item.quantity, 0),
+            },
+            createdOrder.metaEventId || eventId
+          );
+        }
       }
 
       if (clearCartOnSuccess && !customItems) {
