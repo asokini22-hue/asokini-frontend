@@ -9,6 +9,7 @@ import { useLanguage } from "@/components/shared/LanguageProvider";
 import { HOME_PRODUCT_SECTIONS, isHomeSectionTag } from "@/lib/homeProductSections";
 import { SECTION_THEMES } from "@/lib/sectionThemes";
 import { formatVariantSize, normalizeVariantSizes, readVariantSize, variantOptionKey } from "@/lib/productVariants";
+import { FREE_DELIVERY_TAG, hasFreeDelivery } from "@/lib/productDelivery";
 import {
   Save,
   Plus,
@@ -361,7 +362,8 @@ export default function ProductForm({ initialData = null }) {
     isFeatured: Boolean(initialData?.isFeatured),
     isActive: initialData ? initialData.isActive !== false : true,
     brand: initialData?.brand || "",
-    tagsText: initialTags.filter((tag) => !isHomeSectionTag(tag)).join(", "),
+    tagsText: initialTags.filter((tag) => !isHomeSectionTag(tag) && tag !== FREE_DELIVERY_TAG).join(", "),
+    freeDelivery: hasFreeDelivery(initialData),
     homeSectionTags: initialTags.filter(isHomeSectionTag),
     serialOrder: initialData?.serialOrder ?? 0,
     videoUrl: initialData?.videoUrl || "",
@@ -669,7 +671,7 @@ export default function ProductForm({ initialData = null }) {
     const tags = form.tagsText
       .split(",")
       .map((tag) => tag.trim())
-      .filter((tag) => tag && !isHomeSectionTag(tag));
+      .filter((tag) => tag && !isHomeSectionTag(tag) && tag !== FREE_DELIVERY_TAG);
 
     const formattedVariants = [];
     const combinations = new Set();
@@ -751,7 +753,11 @@ export default function ProductForm({ initialData = null }) {
     formData.append("seoDesc", form.seoDesc.trim());
     formData.append("landingEnabled", String(form.landingEnabled));
 
-    formData.append("tags", JSON.stringify([...tags, ...form.homeSectionTags]));
+    formData.append("tags", JSON.stringify([
+      ...tags,
+      ...form.homeSectionTags,
+      ...(form.freeDelivery ? [FREE_DELIVERY_TAG] : []),
+    ]));
     formData.append("variants", JSON.stringify(formattedVariants));
     formData.append("landingSections", JSON.stringify(formattedSections));
     formData.append("existingImages", JSON.stringify(existingImages));
@@ -1021,6 +1027,21 @@ export default function ProductForm({ initialData = null }) {
             />
           </div>
         </div>
+
+        <label className="flex items-start gap-2 rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-800">
+          <input
+            type="checkbox"
+            checked={form.freeDelivery}
+            onChange={(e) => setForm({ ...form, freeDelivery: e.target.checked })}
+            className="mt-1 accent-orange-600"
+          />
+          <span>
+            <span className="block font-semibold">{t("ফ্রি ডেলিভারি", "Free delivery")}</span>
+            <span className="block text-xs text-gray-600">
+              {t("চালু থাকলে এই পণ্যে ডেলিভারি চার্জ লাগবে না।", "Waive the delivery charge for this product.")}
+            </span>
+          </span>
+        </label>
 
         <div className="flex flex-wrap gap-5 text-sm text-gray-700">
           <label className="flex items-center gap-2 cursor-pointer">

@@ -10,6 +10,7 @@ import { useCartStore } from "@/store/useCartStore";
 import ProductLandingRenderer from "@/components/landing/ProductLandingRenderer";
 import { getSectionStyleProps } from "@/lib/sectionThemes";
 import { normalizeVariantSizes } from "@/lib/productVariants";
+import { hasFreeDelivery } from "@/lib/productDelivery";
 import CheckoutForm from "@/components/shop/CheckoutForm";
 import ProductReviewsSection from "@/components/shop/ProductReviewsSection";
 import ProductVariantPicker from "@/components/shop/ProductVariantPicker";
@@ -520,11 +521,15 @@ export default function ProductDetailClient({
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-gray-50 px-3 py-2.5">
                 <div className="flex items-center gap-2">
                   <Truck className="w-4 h-4 text-orange-600 shrink-0" />
-                  <span>
-                    {t("ঢাকায়", "Dhaka")} {formatPrice(settings?.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka, language)},{" "}
-                    {t("ঢাকার বাইরে", "outside Dhaka")}{" "}
-                    {formatPrice(settings?.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside, language)}
-                  </span>
+                  {hasFreeDelivery(product) ? (
+                    <span className="font-semibold text-emerald-700">{t("ফ্রি ডেলিভারি", "Free delivery")}</span>
+                  ) : (
+                    <span>
+                      {t("ঢাকায়", "Dhaka")} {formatPrice(settings?.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka, language)},{" "}
+                      {t("ঢাকার বাইরে", "outside Dhaka")}{" "}
+                      {formatPrice(settings?.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside, language)}
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />

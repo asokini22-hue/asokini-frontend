@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueries } from "@tanstack/react-query";
 import Image from "next/image";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,6 +11,8 @@ import { toast } from "sonner";
 import { Loader2, ShieldCheck, Truck, CheckCircle2 } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
 import { createCodOrder } from "@/services/order.service";
+import { getProductBySlug } from "@/services/product.service";
+import { hasFreeDelivery } from "@/lib/productDelivery";
 import { DEFAULT_DELIVERY_CHARGES, formatPrice, toBanglaDigits, optimizeCloudinaryUrl } from "@/lib/utils";
 import { generateEventId, getMetaCookies, trackPurchase } from "@/lib/fbpixel";
 import { saveOrderToHistory } from "@/lib/orderHistory";
@@ -87,6 +90,19 @@ export default function CheckoutForm({
 
   // ল্যান্ডিং পেজ থেকে customItems দিলে সেটি, নাহলে কার্টের আইটেম ব্যবহার হবে
   const orderItems = customItems ?? cartItems;
+  const productSlugs = [...new Set(orderItems.map((item) => item.slug).filter(Boolean))];
+  const deliveryProducts = useQueries({
+    queries: productSlugs.map((slug) => ({
+      queryKey: ["product", slug],
+      queryFn: () => getProductBySlug(slug),
+      staleTime: 0,
+      gcTime: 0,
+    })),
+  });
+  const checkingDelivery = deliveryProducts.some((query) => query.isPending && query.isFetching);
+  const freeDelivery = deliveryProducts.length > 0 &&
+    orderItems.every((item) => item.slug) &&
+    deliveryProducts.every((query) => hasFreeDelivery(query.data?.data));
 
   const {
     register,
@@ -108,8 +124,8 @@ export default function CheckoutForm({
   const selectedDistrict = useWatch({ control, name: "district" });
   const dhakaCharge = Number(settings?.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka);
   const outsideCharge = Number(settings?.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside);
-  const deliveryCharge =
-    selectedDistrict === "ঢাকা" ? dhakaCharge : outsideCharge;
+  const standardDeliveryCharge = selectedDistrict === "ঢাকা" ? dhakaCharge : outsideCharge;
+  const deliveryCharge = freeDelivery ? 0 : standardDeliveryCharge;
 
   const subtotal = orderItems.reduce(
     (sum, item) => sum + Number(item.price) * Number(item.quantity),
@@ -118,7 +134,7 @@ export default function CheckoutForm({
   const total = subtotal + deliveryCharge;
 
   const onSubmit = async (formData) => {
-    if (orderUnavailableMessage) return;
+    if (orderUnavailableMessage || checkingDelivery) return;
     if (orderItems.length === 0) {
       toast.error(t("অর্ডার করার জন্য অন্তত একটি পণ্য যোগ করুন।", "Add at least one product to place an order."));
       return;
@@ -255,7 +271,7 @@ export default function CheckoutForm({
     <button
       type="submit"
       form={formId}
-      disabled={submitting || orderItems.length === 0 || Boolean(orderUnavailableMessage)}
+      disabled={submitting || checkingDelivery || orderItems.length === 0 || Boolean(orderUnavailableMessage)}
       className="w-full h-12 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 text-white font-bold text-base rounded-xl flex items-center justify-center gap-2 transition-colors shadow-sm"
     >
       {submitting ? (
@@ -265,9 +281,11 @@ export default function CheckoutForm({
         </>
       ) : (
         <span>
-          {orderUnavailableMessage ?? (
+          {orderUnavailableMessage ?? (checkingDelivery ? (
+            t("ডেলিভারি চার্জ যাচাই হচ্ছে…", "Checking delivery charge…")
+          ) : (
             <>{t("অর্ডার কনফার্ম করুন", "Confirm order now")} ({formatPrice(total, language)})</>
-          )}
+          ))}
         </span>
       )}
     </button>
@@ -468,13 +486,13 @@ export default function CheckoutForm({
                 ? t("ঢাকার ভেতরে", "Inside Dhaka")
                 : t("ঢাকার বাইরে", "Outside Dhaka")})
             </span>
-            <span className="font-semibold text-gray-900">
-              {formatPrice(deliveryCharge, language)}
+            <span className="font-semibold text-gray-900" aria-live="polite">
+              {checkingDelivery ? "…" : freeDelivery ? t("ফ্রি", "Free") : formatPrice(deliveryCharge, language)}
             </span>
           </div>
           <div className="flex justify-between text-base font-bold text-gray-900 pt-2 border-t border-gray-100">
             <span>{t("সর্বমোট পরিশোধযোগ্য", "Total due")}</span>
-            <span className="text-orange-600">{formatPrice(total, language)}</span>
+            <span className="text-orange-600">{checkingDelivery ? "…" : formatPrice(total, language)}</span>
           </div>
         </div>
 
