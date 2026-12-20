@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { trackEcommerce } from "@/lib/analytics";
 
 const getItemKey = (productId, variantId) => `${productId}__${variantId || "base"}`;
 
@@ -52,6 +53,7 @@ export const useCartStore = create(
             isOpen: true,
           });
         }
+        trackEcommerce("add_to_cart", [{ ...newItem, quantity: newItem.quantity || 1 }]);
       },
 
       removeItem: (productId, variantId = null) => {

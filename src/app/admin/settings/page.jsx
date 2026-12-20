@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Save, Loader2, Globe, Bell, BarChart3 } from "lucide-react";
@@ -14,44 +14,27 @@ export default function AdminSettingsPage() {
   const { t } = useLanguage();
   const { data, isLoading } = useSettings();
 
-  const [form, setForm] = useState({
-    siteName: "asokini.com",
-    logoUrl: "",
-    phone: "",
-    whatsapp: "",
-    messengerUrl: "",
-    announcementText: "",
-    ...DEFAULT_DELIVERY_CHARGES,
-    popupEnabled: true,
-    popupIntervalMinSec: 15,
-    popupIntervalMaxSec: 20,
-    popupDurationSec: 5,
-    pixelEnabled: false,
-    pixelId: "",
-    purchaseEventOn: "ORDER_CREATED",
-  });
-
-  useEffect(() => {
-    const s = data?.data;
-    if (!s) return;
-    setForm({
-      siteName: s.siteName || "asokini.com",
-      logoUrl: s.logoUrl || "",
-      phone: s.phone || "",
-      whatsapp: s.whatsapp || "",
-      messengerUrl: s.messengerUrl || "",
-      announcementText: s.announcementText || "",
-      deliveryChargeDhaka: s.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka,
-      deliveryChargeOutside: s.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside,
-      popupEnabled: s.popupEnabled !== false,
-      popupIntervalMinSec: s.popupIntervalMinSec ?? 15,
-      popupIntervalMaxSec: s.popupIntervalMaxSec ?? 20,
-      popupDurationSec: s.popupDurationSec ?? 5,
-      pixelEnabled: Boolean(s.pixelEnabled),
-      pixelId: s.pixelId || "",
-      purchaseEventOn: s.purchaseEventOn || "ORDER_CREATED",
-    });
-  }, [data]);
+  const [draft, setForm] = useState(null);
+  const s = data?.data ?? {};
+  const form = draft ?? {
+    siteName: s.siteName || "asokini.com",
+    logoUrl: s.logoUrl || "",
+    phone: s.phone || "",
+    whatsapp: s.whatsapp || "",
+    messengerUrl: s.messengerUrl || "",
+    announcementText: s.announcementText || "",
+    deliveryChargeDhaka: s.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka,
+    deliveryChargeOutside: s.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside,
+    popupEnabled: s.popupEnabled !== false,
+    popupIntervalMinSec: s.popupIntervalMinSec ?? 15,
+    popupIntervalMaxSec: s.popupIntervalMaxSec ?? 20,
+    popupDurationSec: s.popupDurationSec ?? 5,
+    pixelEnabled: Boolean(s.pixelEnabled),
+    pixelId: s.pixelId || "",
+    pixel2Enabled: Boolean(s.pixel2Enabled),
+    pixel2Id: s.pixel2Id || "",
+    purchaseEventOn: s.purchaseEventOn || "ORDER_CREATED",
+  };
 
   const saveMutation = useMutation({
     mutationFn: (payload) => updateAdminSettings(payload),
@@ -64,6 +47,9 @@ export default function AdminSettingsPage() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (form.pixel2Enabled && form.pixel2Id === (form.pixelId || process.env.NEXT_PUBLIC_META_PIXEL_ID)) {
+      return toast.error(t("দুটি আলাদা Pixel ID দিন", "Enter two different Pixel IDs"));
+    }
     saveMutation.mutate({
       ...form,
       deliveryChargeDhaka: Number(form.deliveryChargeDhaka) || 0,
@@ -309,18 +295,21 @@ export default function AdminSettingsPage() {
               onChange={(e) => setForm({ ...form, pixelEnabled: e.target.checked })}
               className="accent-orange-600 w-4 h-4"
             />
-            <span>{t("Pixel চালু রাখুন", "Enable Pixel")}</span>
+            <span>{t("Pixel 1 চালু রাখুন", "Enable Pixel 1")}</span>
           </label>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">
-              Meta Pixel ID
+              Meta Pixel 1 ID
             </label>
             <input
               type="text"
               value={form.pixelId}
+              pattern="[0-9]+"
+              inputMode="numeric"
+              maxLength={50}
               onChange={(e) => setForm({ ...form, pixelId: e.target.value })}
               placeholder="যেমন: 123456789012345"
               className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
@@ -328,6 +317,25 @@ export default function AdminSettingsPage() {
           </div>
 
           <div>
+            <div className="flex justify-between text-xs font-semibold text-gray-700 mb-1">
+              <label htmlFor="pixel2Id">Meta Pixel 2 ID</label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" className="accent-orange-600"
+                  checked={form.pixel2Enabled}
+                  onChange={(e) => setForm({ ...form, pixel2Enabled: e.target.checked })}
+                />
+                {t("Pixel 2 চালু রাখুন", "Enable Pixel 2")}
+              </label>
+            </div>
+            <input id="pixel2Id" type="text" inputMode="numeric" pattern="[0-9]+" maxLength={50}
+              required={form.pixel2Enabled}
+              value={form.pixel2Id}
+              onChange={(e) => setForm({ ...form, pixel2Id: e.target.value })}
+              placeholder="123456789012345"
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
+            />
+          </div>
+          <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-gray-700 mb-1">
               {t("Purchase ইভেন্ট কখন যাবে?", "When should the Purchase event fire?")}
             </label>
@@ -352,7 +360,7 @@ export default function AdminSettingsPage() {
             "For security, the Meta Conversions API access token is not stored here. Set it in the backend server's"
           )}{" "}
           <code>.env</code>{" "}
-          {t("ফাইলে", "file as")} (<code>META_CAPI_ACCESS_TOKEN</code>).
+          {t("ফাইলে", "file as")} (Pixel 1 — <code>META_CAPI_ACCESS_TOKEN</code>, Pixel 2 — <code>META_CAPI_ACCESS_TOKEN_2</code>).
         </p>
       </section>
     </form>

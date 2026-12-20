@@ -1,7 +1,9 @@
+import { dispatchTracking, setQueuePixels } from "@/lib/trackingQueue";
+
 export const FB_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID;
 
 const initializedPixels = new Set();
-let activePixelId = null;
+let activePixels = new Set();
 
 function hasPixelInitialization(fbq, pixelId) {
   // An existing GTM Pixel may still be queued when the shop hydrates.
@@ -18,8 +20,13 @@ function hasPixelInitialization(fbq, pixelId) {
   }
 }
 
-export function configurePixel(pixelId) {
-  activePixelId = pixelId;
+export function configurePixels(ids) {
+  activePixels = new Set(ids.filter(Boolean));
+  setQueuePixels(activePixels);
+  activePixels.forEach(initializePixel);
+}
+
+function initializePixel(pixelId) {
   if (!pixelId || initializedPixels.has(pixelId)) return;
 
   if (!window.fbq) {
@@ -64,12 +71,10 @@ export function generateEventId() {
 }
 
 export function trackPurchase(details, eventId) {
-  if (typeof window === "undefined" || !activePixelId || !eventId) return;
+  if (typeof window === "undefined" || !eventId) return;
 
-  try {
-    window.fbq?.("trackSingle", activePixelId, "Purchase", details, { eventID: eventId });
-  } catch {
-    // A blocked or broken browser pixel must not interrupt checkout.
+  for (const pixelId of activePixels) {
+    dispatchTracking({ type: "meta_purchase", pixelId, details, eventId });
   }
 }
 

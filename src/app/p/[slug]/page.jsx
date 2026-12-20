@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import ProductUnavailable from "@/components/shop/ProductUnavailable";
 import ProductDetailClient from "@/components/shop/ProductDetailClient";
 import MetaPixel from "@/components/shared/MetaPixel";
 import FloatingChatButtons from "@/components/shared/FloatingChatButtons";
@@ -7,7 +8,8 @@ import { getSettingsServer } from "@/services/category.service";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const product = await getProductBySlugServer(slug);
+  const { status, product } = await getProductBySlugServer(slug);
+  if (status === "unavailable") return { title: "সাময়িক সমস্যা" };
 
   if (!product) {
     return { title: "অফার পাওয়া যায়নি" };
@@ -28,12 +30,13 @@ export async function generateMetadata({ params }) {
 
 export default async function FocusedLandingPage({ params }) {
   const { slug } = await params;
-  const [product, settings] = await Promise.all([
+  const [{ status, product }, settings] = await Promise.all([
     getProductBySlugServer(slug),
     getSettingsServer(),
   ]);
 
-  if (!product) {
+  if (status === "unavailable") return <ProductUnavailable />;
+  if (status === "missing") {
     notFound();
   }
 

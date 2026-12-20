@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueries } from "@tanstack/react-query";
 import Image from "next/image";
@@ -13,6 +13,8 @@ import { useCartStore } from "@/store/useCartStore";
 import { createCodOrder } from "@/services/order.service";
 import { getProductBySlug } from "@/services/product.service";
 import { hasFreeDelivery } from "@/lib/productDelivery";
+import { trackEcommerce } from "@/lib/analytics";
+import { dispatchTracking } from "@/lib/trackingQueue";
 import { DEFAULT_DELIVERY_CHARGES, formatPrice, toBanglaDigits, optimizeCloudinaryUrl } from "@/lib/utils";
 import { generateEventId, getMetaCookies, trackPurchase } from "@/lib/fbpixel";
 import { saveOrderToHistory } from "@/lib/orderHistory";
@@ -82,6 +84,7 @@ export default function CheckoutForm({
   const router = useRouter();
   const { t, language } = useLanguage();
   const formId = useId();
+  const checkoutStarted = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const checkoutSchema = useMemo(() => createCheckoutSchema(t), [t]);
 
@@ -132,6 +135,12 @@ export default function CheckoutForm({
     0
   );
   const total = subtotal + deliveryCharge;
+
+  const trackCheckoutStart = () => {
+    if (checkoutStarted.current || orderUnavailableMessage || orderItems.length === 0) return;
+    checkoutStarted.current = true;
+    trackEcommerce("begin_checkout", orderItems);
+  };
 
   const onSubmit = async (formData) => {
     if (orderUnavailableMessage || checkingDelivery) return;
@@ -207,22 +216,21 @@ export default function CheckoutForm({
         const itemValue = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
         const shipping = Number(createdOrder.deliveryCharge ?? Math.max(0, purchaseValue - itemValue));
 
-        try {
-          window.dataLayer ||= [];
-          window.dataLayer.push({ ecommerce: null });
-          window.dataLayer.push({
+        const purchaseId = createdOrder.metaEventId || eventId;
+        dispatchTracking({
+          type: "gtm",
+          payload: {
             event: "purchase",
+            event_id: purchaseId,
             ecommerce: {
-              transaction_id: createdOrder.orderNumber,
+              transaction_id: String(createdOrder.orderNumber),
               value: itemValue,
               shipping,
               currency: "BDT",
               items,
             },
-          });
-        } catch {
-          // Tag errors must not interrupt an order the API already accepted.
-        }
+          },
+        });
 
         if (settings?.purchaseEventOn !== "ORDER_CONFIRMED") {
           trackPurchase(
@@ -239,7 +247,7 @@ export default function CheckoutForm({
               })),
               num_items: items.reduce((sum, item) => sum + item.quantity, 0),
             },
-            createdOrder.metaEventId || eventId
+            purchaseId
           );
         }
       }
@@ -299,7 +307,11 @@ export default function CheckoutForm({
       {/* বাম পাশে কাস্টমার ইনফো ফর্ম */}
       <form
         id={formId}
-        onSubmit={handleSubmit(onSubmit)}
+        onFocusCapture={trackCheckoutStart}
+        onSubmit={(event) => {
+          trackCheckoutStart();
+          return handleSubmit(onSubmit)(event);
+        }}
         className="lg:col-span-7 bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-xs flex flex-col gap-4"
       >
         <h2 className="text-lg sm:text-xl font-bold text-gray-900 pb-3 border-b border-gray-100">

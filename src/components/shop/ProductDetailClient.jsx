@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,6 +11,7 @@ import ProductLandingRenderer from "@/components/landing/ProductLandingRenderer"
 import { getSectionStyleProps } from "@/lib/sectionThemes";
 import { normalizeVariantSizes } from "@/lib/productVariants";
 import { hasFreeDelivery } from "@/lib/productDelivery";
+import { trackEcommerce } from "@/lib/analytics";
 import CheckoutForm from "@/components/shop/CheckoutForm";
 import ProductReviewsSection from "@/components/shop/ProductReviewsSection";
 import ProductVariantPicker from "@/components/shop/ProductVariantPicker";
@@ -86,6 +87,16 @@ export default function ProductDetailClient({
     ? selectedPumpOption.price
     : salePrice ?? basePrice ?? 0;
   const savings = Number(basePrice) - Number(effectivePrice);
+  const viewedProductId = useRef(null);
+  const productId = product.id;
+  const productName = product.name;
+  const variantName = selectedVariant?.name;
+
+  useEffect(() => {
+    if (viewedProductId.current === productId) return;
+    viewedProductId.current = productId;
+    trackEcommerce("view_item", [{ productId, name: productName, variantName, price: effectivePrice }]);
+  }, [effectivePrice, productId, productName, variantName]);
 
   const availableStock = hasVariants ? selectedVariant?.stock ?? 0 : product?.stock ?? 0;
   const isOutOfStock = pumpOptionUnavailable ||

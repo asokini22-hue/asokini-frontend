@@ -3,8 +3,9 @@ import "./globals.css";
 import ReactQueryProvider from "@/components/shared/ReactQueryProvider";
 import { LanguageProvider } from "@/components/shared/LanguageProvider";
 import NextTopLoader from "nextjs-toploader";
+import TrackingQueue from "@/components/shared/TrackingQueue";
 
-const GTM_ID = "GTM-T4WD5JW4";
+import { GTM_ID } from "@/lib/trackingQueue";
 
 const anekBangla = Anek_Bangla({
   subsets: ["bengali", "latin"],
@@ -43,6 +44,7 @@ export default function RootLayout({ children }) {
 
                 const script = document.createElement("script");
                 script.async = true;
+                script.onload = () => window.dispatchEvent(new Event("asokini:gtm-ready"));
                 script.src = "https://www.googletagmanager.com/gtm.js?id=${GTM_ID}";
                 document.head.appendChild(script);
               })();
@@ -66,6 +68,7 @@ export default function RootLayout({ children }) {
           showSpinner={false}
           shadow="0 0 8px #f97316"
         />
+        <TrackingQueue />
         <LanguageProvider>
           <ReactQueryProvider>{children}</ReactQueryProvider>
         </LanguageProvider>

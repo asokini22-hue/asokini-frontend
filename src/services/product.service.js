@@ -1,4 +1,6 @@
-import apiClient, { serverFetch, uncachedGetConfig } from "./apiClient";
+import { cache } from "react";
+import apiClient, { API_BASE_URL, serverFetch, uncachedGetConfig } from "./apiClient";
+import { fetchProduct } from "./fetchProduct.mjs";
 
 // ক্লায়েন্ট-সাইড প্রোডাক্ট লিস্ট (ফিল্টার, সার্চ, সর্ট, ইনফিনিট লোড)
 export async function getProducts(params = {}) {
@@ -15,9 +17,10 @@ export async function getProductsServer(queryString = "") {
 }
 
 // সিঙ্গেল প্রোডাক্ট + ভ্যারিয়েন্ট + approved রিভিউ + ল্যান্ডিং সেকশন (সার্ভার/SEO)
-export async function getProductBySlugServer(slug) {
-  return serverFetch(`/products/${slug}`, { revalidate: 0 });
-}
+// Share one lookup between metadata and page rendering for this request only.
+export const getProductBySlugServer = cache((slug) =>
+  fetchProduct(`${API_BASE_URL}/products/${slug}`)
+);
 
 // সিঙ্গেল প্রোডাক্ট (ক্লায়েন্ট)
 export async function getProductBySlug(slug) {
