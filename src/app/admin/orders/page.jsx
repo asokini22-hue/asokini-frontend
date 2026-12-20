@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import {
   Search,
   Phone,
+  PencilLine,
   CheckCircle2,
   Truck,
   Printer,
@@ -24,6 +25,7 @@ import {
 } from "@/services/admin.service";
 import { useSettings } from "@/hooks/useSettings";
 import InvoicePrint from "@/components/admin/InvoicePrint";
+import EditOrderModal from "@/components/admin/EditOrderModal";
 import { formatDeliveryCharge, formatPrice, toBanglaDigits } from "@/lib/utils";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 
@@ -72,6 +74,7 @@ function AdminOrdersContent() {
   const activeQuery = searchParams.get("q") || "";
 
   const [invoiceOrder, setInvoiceOrder] = useState(null);
+  const [editingOrder, setEditingOrder] = useState(null);
   const [shipModalOrder, setShipModalOrder] = useState(null);
   const [courierName, setCourierName] = useState("Steadfast");
   const [trackingCode, setTrackingCode] = useState("");
@@ -109,16 +112,20 @@ function AdminOrdersContent() {
     },
   });
 
+  const refreshOrder = (updatedOrder) => {
+    queryClient.setQueriesData({ queryKey: ["admin-orders"] }, (current) =>
+      Array.isArray(current?.data)
+        ? { ...current, data: current.data.map((order) => order.id === updatedOrder.id ? updatedOrder : order) }
+        : current
+    );
+    setInvoiceOrder((order) => order?.id === updatedOrder.id ? updatedOrder : order);
+    invalidateOrders();
+  };
+
   const deliveryChargeMutation = useMutation({
     mutationFn: ({ id, freeDelivery }) => updateAdminOrderDeliveryCharge(id, freeDelivery),
     onSuccess: ({ data: updatedOrder }) => {
-      queryClient.setQueriesData({ queryKey: ["admin-orders"] }, (current) =>
-        Array.isArray(current?.data)
-          ? { ...current, data: current.data.map((order) => order.id === updatedOrder.id ? updatedOrder : order) }
-          : current
-      );
-      setInvoiceOrder((order) => order?.id === updatedOrder.id ? updatedOrder : order);
-      invalidateOrders();
+      refreshOrder(updatedOrder);
       toast.success(t("ডেলিভারি চার্জ আপডেট হয়েছে।", "Delivery charge updated."));
     },
     onError: (err) => {
@@ -325,6 +332,11 @@ function AdminOrdersContent() {
                         {t("কাস্টমার নোট:", "Customer note:")} {order.note}
                       </p>
                     )}
+                    {order.adminNote && (
+                      <p className="whitespace-pre-wrap break-words rounded-lg bg-violet-50 px-3 py-2 text-violet-900">
+                        <strong>{t("অ্যাডমিন নোট", "Admin note")}</strong> · {order.adminNote}
+                      </p>
+                    )}
                     {(order.courierName || order.trackingCode) && (
                       <p className="text-purple-700 font-medium pt-1">
                         {t("কুরিয়ার:", "Courier:")} {order.courierName || "—"} | {t("ট্র্যাকিং:", "Tracking:")}{" "}
@@ -349,6 +361,12 @@ function AdminOrdersContent() {
                         </span>
                       </div>
                     ))}
+                    {order.discount > 0 && (
+                      <div className="flex justify-between font-semibold text-emerald-700">
+                        <span>{t("ছাড়", "Discount")}</span>
+                        <span>−{formatPrice(order.discount, language)}</span>
+                      </div>
+                    )}
                     <div className="pt-1.5 mt-1.5 border-t border-gray-200 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
                       <span>{t("ডেলিভারি চার্জ", "Delivery charge")} ({order.deliveryZone})</span>
                       <span>{formatDeliveryCharge(order.deliveryCharge, language)}</span>
@@ -382,6 +400,18 @@ function AdminOrdersContent() {
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         <span>{t("অর্ডার কনফার্ম (স্টক কমবে)", "Confirm order (deduct stock)")}</span>
+                      </button>
+                    )}
+
+                    {order.status === "PENDING" && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setEditingOrder(order)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-blue-700 disabled:opacity-50 sm:text-sm"
+                      >
+                        <PencilLine className="size-4" />
+                        {t("অর্ডার এডিট", "Edit order")}
                       </button>
                     )}
 
@@ -533,6 +563,18 @@ function AdminOrdersContent() {
             </form>
           </div>
         </div>
+      )}
+
+      {editingOrder && (
+        <EditOrderModal
+          order={editingOrder}
+          onClose={() => setEditingOrder(null)}
+          onSaved={(updated) => {
+            refreshOrder(updated);
+            setEditingOrder(null);
+            toast.success(t("পরিবর্তন সেভ হয়েছে। অর্ডারটি এখনও পেন্ডিং।", "Changes saved. The order is still pending."));
+          }}
+        />
       )}
 
       {/* প্রিন্টযোগ্য ইনভয়েস মডাল */}

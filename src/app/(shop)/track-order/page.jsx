@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   PackageSearch,
   Clock,
@@ -11,7 +12,7 @@ import {
   Loader2,
   History,
 } from "lucide-react";
-import { getOrderHistory, removeOrderFromHistory } from "@/lib/orderHistory";
+import { getOrderHistory, removeOrderFromHistory, saveOrderToHistory } from "@/lib/orderHistory";
 import { toBanglaDigits } from "@/lib/utils";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { trackOrder } from "@/services/order.service";
@@ -35,11 +36,11 @@ export default function TrackOrderPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [trackedOrder, setTrackedOrder] = useState(null);
-  const [history, setHistory] = useState([]);
-
-  useEffect(() => {
-    setHistory(getOrderHistory());
-  }, []);
+  const { data: history = [], refetch: refreshHistory } = useQuery({
+    queryKey: ["local-order-history"],
+    queryFn: getOrderHistory,
+    staleTime: 0,
+  });
 
   const fetchOrderStatus = async (targetOrderNo, targetPhone) => {
     setError("");
@@ -58,6 +59,10 @@ export default function TrackOrderPage() {
       }
 
       setTrackedOrder(result.data);
+      if (getOrderHistory().some((item) => item.orderNumber === result.data.orderNumber)) {
+        saveOrderToHistory({ ...result.data, phone: targetPhone.trim() });
+        refreshHistory();
+      }
     } catch (err) {
       setError((err.status && err.message) || t("অর্ডার ট্র্যাক করতে সমস্যা হয়েছে।", "Could not track the order."));
     } finally {
@@ -83,7 +88,8 @@ export default function TrackOrderPage() {
 
   const handleRemoveHistory = (e, targetOrderNo) => {
     e.stopPropagation();
-    setHistory(removeOrderFromHistory(targetOrderNo));
+    removeOrderFromHistory(targetOrderNo);
+    refreshHistory();
   };
 
   const statusInfo = trackedOrder
@@ -206,6 +212,11 @@ export default function TrackOrderPage() {
               <p className="text-gray-600">
                 {t("সাবটোটাল:", "Subtotal:")} ৳{formatDigits(trackedOrder.subtotal)}
               </p>
+              {trackedOrder.discount > 0 && (
+                <p className="font-semibold text-emerald-700">
+                  {t("ছাড়", "Discount")} −৳{formatDigits(trackedOrder.discount)}
+                </p>
+              )}
               <p className="text-gray-600">
                 {t("ডেলিভারি চার্জ:", "Delivery charge:")} ৳{formatDigits(trackedOrder.deliveryCharge)}
               </p>

@@ -204,6 +204,12 @@ export default function InvoicePrint({ order, settings, onClose }) {
                 <span>সাবটোটাল:</span>
                 <span>{formatPrice(order.subtotal)}</span>
               </div>
+              {order.discount > 0 && (
+                <div className="summary-row flex justify-between text-emerald-700">
+                  <span>ছাড়</span>
+                  <span>−{formatPrice(order.discount)}</span>
+                </div>
+              )}
               <div className="summary-row flex justify-between text-gray-700">
                 <span>ডেলিভারি চার্জ:</span>
                 <span>{formatDeliveryCharge(order.deliveryCharge)}</span>
