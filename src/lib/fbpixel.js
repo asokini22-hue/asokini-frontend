@@ -30,14 +30,7 @@ function initializePixel(pixelId) {
   if (!pixelId || initializedPixels.has(pixelId)) return;
 
   if (!window.fbq) {
-    const requestedPixelIds = new Set();
     function fbq(...args) {
-      if (args[0] === "init") {
-        const id = String(args[1]);
-        if (requestedPixelIds.has(id)) return;
-        requestedPixelIds.add(id);
-      }
-
       if (fbq.callMethod) {
         fbq.callMethod.apply(fbq, args);
       } else {
@@ -70,12 +63,16 @@ export function generateEventId() {
   return `evt_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function trackPurchase(details, eventId) {
+export function trackMeta(eventName, details = {}, eventId = generateEventId()) {
   if (typeof window === "undefined" || !eventId) return;
 
   for (const pixelId of activePixels) {
-    dispatchTracking({ type: "meta_purchase", pixelId, details, eventId });
+    dispatchTracking({ type: "meta", pixelId, eventName, details, eventId });
   }
+}
+
+export function trackPurchase(details, eventId) {
+  if (eventId) trackMeta("Purchase", details, eventId);
 }
 
 // ব্রাউজার থেকে Meta-র _fbp ও _fbc কুকি পড়া (চেকআউটে ব্যাকএন্ডে পাঠানোর জন্য)

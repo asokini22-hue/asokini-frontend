@@ -19,7 +19,14 @@ function readQueue() {
 }
 
 function writeQueue(events) {
-  const boundedEvents = events.slice(-MAX_EVENTS);
+  // Slow or blocked GTM must not evict a pending Meta purchase.
+  const boundedEvents = events.slice();
+  while (boundedEvents.length > MAX_EVENTS) {
+    const index = boundedEvents.findIndex((event) =>
+      event?.type !== "meta_purchase" && event?.eventName !== "Purchase"
+    );
+    boundedEvents.splice(Math.max(0, index), 1);
+  }
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(boundedEvents));
     fallback = null;
@@ -35,9 +42,12 @@ export function setQueuePixels(ids) {
 function send(event) {
   try {
     if (window.navigator.onLine === false || window.location.pathname.startsWith("/admin")) return false;
-    if (event.type === "meta_purchase") {
-      if (!activePixels.has(event.pixelId) || !window.fbq?.callMethod) return false;
-      window.fbq("trackSingle", event.pixelId, "Purchase", event.details, { eventID: event.eventId });
+    if (event.type === "meta" || event.type === "meta_purchase") {
+      const name = event.type === "meta_purchase" ? "Purchase" : event.eventName;
+      if (!activePixels.has(event.pixelId) || typeof window.fbq !== "function") return false;
+      // The Pixel bootstrap buffers navigation events. Persist purchases until the SDK loads.
+      if (name === "Purchase" && !window.fbq.callMethod) return false;
+      window.fbq("trackSingle", event.pixelId, name, event.details, { eventID: event.eventId });
     } else {
       if (!window.google_tag_manager?.[GTM_ID]) return false;
       const { ecommerce, event_id = null } = event.payload;
@@ -66,7 +76,7 @@ export function flushFailedEvents() {
   const oldestAllowed = Date.now() - MAX_EVENT_AGE_MS;
   const remaining = events.filter((event) =>
     event?.queuedAt > oldestAllowed &&
-    (event.type === "meta_purchase" || event.type === "gtm") && !send(event)
+    ["meta", "meta_purchase", "gtm"].includes(event.type) && !send(event)
   );
   if (remaining.length !== events.length || fallback !== null) writeQueue(remaining);
 }

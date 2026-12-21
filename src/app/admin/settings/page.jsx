@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Save, Loader2, Globe, Bell, BarChart3 } from "lucide-react";
 import { useSettings } from "@/hooks/useSettings";
 import { updateAdminSettings } from "@/services/admin.service";
+import { getSettings } from "@/services/category.service";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { DEFAULT_DELIVERY_CHARGES } from "@/lib/utils";
 
@@ -37,10 +38,24 @@ export default function AdminSettingsPage() {
   };
 
   const saveMutation = useMutation({
-    mutationFn: (payload) => updateAdminSettings(payload),
-    onSuccess: () => {
+    mutationFn: async (payload) => {
+      await updateAdminSettings(payload);
+      const result = await getSettings();
+      const saved = result.data;
+      if (!saved || (saved.pixelId ?? "") !== payload.pixelId ||
+          saved.pixelEnabled !== payload.pixelEnabled ||
+          (saved.pixel2Id ?? "") !== payload.pixel2Id ||
+          (saved.pixel2Enabled ?? false) !== payload.pixel2Enabled) {
+        throw new Error(t(
+          "সার্ভারে Pixel সেটিংস মেলেনি। ব্যাকএন্ড ও ডেটাবেস আপডেট করে আবার সেভ করুন।",
+          "Pixel settings did not match on the server. Update the backend and database, then save again."
+        ));
+      }
+      return result;
+    },
+    onSuccess: (result) => {
       toast.success(t("সাইট সেটিংস সফলভাবে আপডেট হয়েছে!", "Site settings updated successfully!"));
-      queryClient.invalidateQueries({ queryKey: ["site-settings"] });
+      queryClient.setQueryData(["site-settings"], result);
     },
     onError: (err) => toast.error(err?.message || t("সেটিংস সেভ করতে সমস্যা হয়েছে।", "Could not save settings.")),
   });

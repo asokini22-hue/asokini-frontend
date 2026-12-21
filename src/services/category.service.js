@@ -1,4 +1,4 @@
-import apiClient, { serverFetch } from "./apiClient";
+import apiClient, { serverFetch, uncachedGetConfig } from "./apiClient";
 
 // সার্ভার কম্পোনেন্টের জন্য ক্যাশ-ফ্রি (Live) ফেচ হেল্পার
 async function fetchFresh(endpoint, fallback = null) {
@@ -17,7 +17,7 @@ export const getBanners = () => apiClient.get("/banners");
 export const getBannersServer = () => fetchFresh("/banners", []);
 
 // গ্লোবাল সেটিংস (লোগো, ফোন, ডেলিভারি চার্জ, পপআপ, Pixel ID)
-export const getSettings = () => apiClient.get("/settings");
+export const getSettings = () => apiClient.get("/settings", uncachedGetConfig);
 export const getSettingsServer = () => fetchFresh("/settings", null);
 
 // কাস্টম পেজ (Privacy Policy, Terms, About Us)
