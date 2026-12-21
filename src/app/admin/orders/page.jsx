@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Search,
+  CalendarDays,
   Phone,
   PencilLine,
   CheckCircle2,
@@ -40,6 +41,8 @@ const STATUS_TABS = [
   { key: "RETURNED", label: "রিটার্নড", englishLabel: "Returned" },
 ];
 
+const dhakaDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" });
+
 const STATUS_BADGE = {
   PENDING: { label: "পেন্ডিং", englishLabel: "Pending", className: "bg-amber-100 text-amber-800" },
   CONFIRMED: { label: "কনফার্মড", englishLabel: "Confirmed", className: "bg-blue-100 text-blue-800" },
@@ -70,6 +73,7 @@ function AdminOrdersContent() {
     language === "en" ? String(value) : toBanglaDigits(value);
 
   const activeStatus = searchParams.get("status") || "";
+  const todayOnly = searchParams.get("today") === "1";
   const [searchInput, setSearchInput] = useState(searchParams.get("q") || "");
   const activeQuery = searchParams.get("q") || "";
 
@@ -83,17 +87,45 @@ function AdminOrdersContent() {
   const { data: settingsRes } = useSettings();
   const settings = settingsRes?.data || null;
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["admin-orders", activeStatus, activeQuery],
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["admin-orders", "list", activeStatus, activeQuery, todayOnly],
     queryFn: () =>
       getAdminOrders({
+        includeCounts: 1,
+        ...(todayOnly ? { today: 1 } : {}),
         ...(activeStatus ? { status: activeStatus } : {}),
         ...(activeQuery ? { q: activeQuery } : {}),
       }),
     staleTime: 15 * 1000,
+    refetchInterval: 30_000,
   });
 
-  const orders = Array.isArray(data?.data) ? data.data : [];
+  // Older servers only return the newest 100 rows. Show lower bounds until upgraded.
+  const { data: unfiltered } = useQuery({
+    queryKey: ["admin-orders", "fallback", activeQuery],
+    queryFn: () => getAdminOrders(activeQuery ? { q: activeQuery } : {}),
+    enabled: Boolean(activeStatus && data && !data.meta?.counts),
+    refetchInterval: 30_000,
+  });
+  const rows = Array.isArray(data?.data) ? data.data : [];
+  const today = dhakaDate.format(new Date());
+  const isToday = (order) => dhakaDate.format(new Date(order.createdAt)) === today;
+  const orders = todayOnly && !data?.meta?.counts ? rows.filter(isToday) : rows;
+  const sample = activeStatus ? unfiltered?.data : data?.data;
+  const counts = data?.meta?.counts;
+  const visibleSample = !counts && todayOnly ? sample?.filter(isToday) : sample;
+  const todayCount = data?.meta?.todayCount ?? sample?.filter(isToday).length;
+  const countLabel = (value, partial) =>
+    value == null ? "…" : formatDigits(value) + (partial ? "+" : "");
+  const totalFor = (key) => key ? counts[key] ?? 0 : Object.values(counts).reduce((a, b) => a + b, 0);
+  const tabCount = (key) => {
+    if (counts) {
+      return formatDigits(totalFor(key));
+    }
+    if (key === activeStatus) return countLabel(orders.length, orders.length === 100);
+    const value = key ? visibleSample?.filter((order) => order.status === key).length : visibleSample?.length;
+    return countLabel(value, sample?.length === 100 && (!todayOnly || todayCount === 100));
+  };
 
   const invalidateOrders = () => {
     queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
@@ -149,8 +181,9 @@ function AdminOrdersContent() {
     },
   });
 
-  const updateUrl = (nextStatus, nextQ) => {
+  const updateUrl = (nextStatus, nextQ, nextToday = todayOnly) => {
     const params = new URLSearchParams();
+    if (nextToday) params.set("today", "1");
     if (nextStatus) params.set("status", nextStatus);
     if (nextQ) params.set("q", nextQ);
     const qs = params.toString();
@@ -239,29 +272,69 @@ function AdminOrdersContent() {
       </div>
 
       {/* স্ট্যাটাস ফিল্টার ট্যাব */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+      <div className="flex flex-wrap items-center gap-2 pb-1">
+        <button
+          type="button"
+          aria-pressed={todayOnly}
+          onClick={() => updateUrl("", activeQuery, !todayOnly)}
+          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors sm:text-sm motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 ${
+            todayOnly
+              ? "border-teal-700 bg-teal-700 text-white shadow-sm"
+              : "border-teal-300 bg-teal-50 text-teal-900 hover:bg-teal-100"
+          }`}
+        >
+          <span className="relative">
+            <CalendarDays className="size-4" aria-hidden="true" />
+            <span className="absolute -right-1 -top-1 size-2 rounded-full bg-emerald-400">
+              <span className="block size-full rounded-full bg-emerald-400 motion-safe:animate-ping" />
+            </span>
+          </span>
+          {t("আজকের অর্ডার", "Today’s orders")}
+          <span className="rounded-full bg-teal-800 px-2 py-0.5 text-xs text-white tabular-nums">
+            {countLabel(todayCount, !counts && todayCount === 100)}
+          </span>
+        </button>
         {STATUS_TABS.map((tab) => (
           <button
             key={tab.key || "all"}
             type="button"
             onClick={() => updateUrl(tab.key, activeQuery)}
-            className={`shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
+            aria-pressed={activeStatus === tab.key}
+            className={`inline-flex items-center gap-2 border px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
               activeStatus === tab.key
-                ? "bg-orange-500 text-white shadow-xs"
+                ? "border-orange-500 bg-orange-500 text-white shadow-xs"
                 : "bg-white border border-gray-200 text-gray-700 hover:border-orange-400"
             }`}
           >
             {t(tab.label, tab.englishLabel)}
+            <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${
+              activeStatus === tab.key ? "bg-white text-orange-800" :
+                STATUS_BADGE[tab.key]?.className ?? "bg-slate-100 text-slate-700"
+            }`}>
+              {tabCount(tab.key)}
+            </span>
           </button>
         ))}
       </div>
 
       {/* অর্ডার তালিকা */}
+      {counts && totalFor(activeStatus) > orders.length && (
+        <p className="text-sm text-slate-600">
+          {t(
+            `মোট ${formatDigits(totalFor(activeStatus))}টি অর্ডারের মধ্যে সর্বশেষ ${formatDigits(orders.length)}টি দেখানো হচ্ছে।`,
+            `Showing the latest ${orders.length} of ${totalFor(activeStatus)} orders.`
+          )}
+        </p>
+      )}
       {isLoading ? (
         <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center text-sm text-gray-500 flex items-center justify-center gap-2">
           <Loader2 className="w-4 h-4 animate-spin text-orange-600" />
           <span>{t("অর্ডার লোড হচ্ছে...", "Loading orders...")}</span>
         </div>
+      ) : isError ? (
+        <p role="alert" className="text-sm text-red-700">
+          {t("অর্ডার লোড করা যায়নি।", "Could not load orders.")}
+        </p>
       ) : orders.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center text-sm text-gray-500">
           {t("কোনো অর্ডার পাওয়া যায়নি।", "No orders found.")}
