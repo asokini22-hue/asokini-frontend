@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   PackageSearch,
@@ -28,10 +29,23 @@ const STATUS_MAP = {
 };
 
 export default function TrackOrderPage() {
+  return (
+    <Suspense fallback={<Loader2 className="mx-auto my-10 animate-spin" />}>
+      <TrackOrderLink />
+    </Suspense>
+  );
+}
+
+function TrackOrderLink() {
+  const orderNumber = useSearchParams().get("orderNumber") || "";
+  return <TrackingForm key={orderNumber} initialOrderNumber={orderNumber} />;
+}
+
+function TrackingForm({ initialOrderNumber }) {
   const { t, language } = useLanguage();
   const formatDigits = (value) =>
     language === "en" ? String(value) : toBanglaDigits(value);
-  const [orderNumber, setOrderNumber] = useState("");
+  const [orderNumber, setOrderNumber] = useState(initialOrderNumber);
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -43,8 +57,13 @@ export default function TrackOrderPage() {
   });
 
   const fetchOrderStatus = async (targetOrderNo, targetPhone) => {
+    if (loading) return;
     setError("");
     setTrackedOrder(null);
+    if (!targetPhone?.trim()) {
+      setError(t("অর্ডারের মোবাইল নম্বর দিন।", "Enter the mobile number used for this order."));
+      return;
+    }
     setLoading(true);
 
     try {
@@ -64,7 +83,13 @@ export default function TrackOrderPage() {
         refreshHistory();
       }
     } catch (err) {
-      setError((err.status && err.message) || t("অর্ডার ট্র্যাক করতে সমস্যা হয়েছে।", "Could not track the order."));
+      setError(err.status === 404
+        ? t("অর্ডার নম্বর ও মোবাইল নম্বর মেলেনি।", "Check your order number and mobile number.")
+        : err.status === 400
+          ? t("সঠিক অর্ডার নম্বর ও ১১ ডিজিটের মোবাইল নম্বর দিন।", "Enter a valid order number and 11-digit mobile number.")
+          : err.status === 429
+            ? t("কিছুক্ষণ পর আবার চেষ্টা করুন।", "Please wait before trying again.")
+            : t("এখন অর্ডার ট্র্যাক করা যাচ্ছে না। পরে আবার চেষ্টা করুন।", "Tracking is unavailable. Please try again later."));
     } finally {
       setLoading(false);
     }
@@ -80,8 +105,9 @@ export default function TrackOrderPage() {
   };
 
   const handleHistoryClick = (item) => {
+    if (loading) return;
     setOrderNumber(item.orderNumber);
-    setPhone(item.phone);
+    setPhone(item.phone || "");
     fetchOrderStatus(item.orderNumber, item.phone);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
