@@ -232,7 +232,7 @@ export default function CheckoutForm({
           },
         });
 
-        if (settings?.purchaseEventOn !== "ORDER_CONFIRMED") {
+        if ((createdOrder.purchaseEventOn ?? settings?.purchaseEventOn) !== "ORDER_CONFIRMED") {
           trackPurchase(
             {
               value: purchaseValue,
