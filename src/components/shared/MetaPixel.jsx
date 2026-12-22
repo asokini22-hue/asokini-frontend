@@ -31,7 +31,9 @@ export default function MetaPixel({ settings: initialSettings }) {
   const pixel2Id = settings?.pixel2Enabled && pathname && !pathname.startsWith("/admin") && /^\d+$/.test(secondId)
     ? secondId : null;
 
-  const ready = Boolean(settings && pathname && !pathname.startsWith("/admin"));
+  // The shop layout supplies a default object when the settings API is unavailable.
+  const ready = Boolean(pathname && !pathname.startsWith("/admin") &&
+    (typeof settings?.pixelEnabled === "boolean" || typeof settings?.pixel2Enabled === "boolean"));
   useLayoutEffect(() => {
     configurePixels([pixelId, pixel2Id], ready);
     flushFailedEvents();

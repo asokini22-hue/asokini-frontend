@@ -17,10 +17,10 @@ function OrderSuccessContent() {
   const deliveryCharge = searchParams.get("deliveryCharge");
   const total = searchParams.get("total");
 
-  // Only retry events saved after a successful checkout. Never trust URL totals.
+  // The URL only selects a queued order. Purchase amounts come from the API.
   useEffect(() => {
     if (!orderNumber) return;
-    flushFailedEvents();
+    flushFailedEvents(orderNumber);
     const timer = window.setTimeout(flushFailedEvents, 1500);
     return () => window.clearTimeout(timer);
   }, [orderNumber]);

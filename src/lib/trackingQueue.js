@@ -2,6 +2,7 @@ export const GTM_ID = "GTM-T4WD5JW4";
 const STORAGE_KEY = "asokini_failed_tracking_events";
 const MAX_EVENTS = 50;
 const MAX_EVENT_AGE_MS = 24 * 60 * 60 * 1000;
+const SUCCESS_PAGE_WAIT_MS = 10_000;
 
 let pixelsReady = false;
 let activePixels = new Set();
@@ -65,6 +66,17 @@ function send(event) {
 
 export function dispatchTracking(event) {
   if (typeof window === "undefined") return;
+  // Stage the API-backed purchase before navigation. GTM and Meta should see
+  // the same order on the success page, even across a full page load.
+  const waitForOrder = event.eventName === "Purchase"
+    ? event.details?.order_id
+    : event.payload?.event === "purchase" && event.payload.ecommerce?.transaction_id;
+  if (waitForOrder) {
+    writeQueue([...readQueue(), { ...event, waitForOrder, queuedAt: Date.now() }]);
+    // Keep the purchase if routing fails or the customer leaves checkout early.
+    window.setTimeout(flushFailedEvents, SUCCESS_PAGE_WAIT_MS);
+    return;
+  }
   if (!send(event)) writeQueue([...readQueue(), { ...event, queuedAt: Date.now() }]);
 }
 
@@ -72,19 +84,26 @@ export function getFailedEventCount() {
   return readQueue().length;
 }
 
-export function flushFailedEvents() {
+export function flushFailedEvents(completedOrderNumber) {
   if (typeof window === "undefined") return;
   const events = readQueue();
-  const oldestAllowed = Date.now() - MAX_EVENT_AGE_MS;
+  const now = Date.now();
+  const oldestAllowed = now - MAX_EVENT_AGE_MS;
   // Resolve delayed settings once, then retry only the pixels that failed.
   let resolved = false;
   const remaining = events.flatMap((event) => {
+    if (event?.waitForOrder && (event.waitForOrder === completedOrderNumber ||
+        now - event.queuedAt >= SUCCESS_PAGE_WAIT_MS)) {
+      resolved = true;
+      delete event.waitForOrder;
+    }
     if (!event?.pendingPixels || !pixelsReady) return [event];
     resolved = true;
     return Array.from(activePixels, pixelId => ({ ...event, pendingPixels: false, pixelId }));
   }).filter((event) =>
     event?.queuedAt > oldestAllowed &&
-    ["meta", "meta_purchase", "gtm"].includes(event.type) && !send(event)
+    ["meta", "meta_purchase", "gtm"].includes(event.type) &&
+    (event.waitForOrder || !send(event))
   );
   if (resolved || remaining.length !== events.length || fallback !== null) writeQueue(remaining);
 }
