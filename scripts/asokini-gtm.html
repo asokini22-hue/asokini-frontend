@@ -1,0 +1,36 @@
+<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Asokini · GTM</title>
+<style>body{background:#f2f6fa;color:#183144;font:17px/1.7 system-ui;margin:6vh auto;padding:20px;max-width:680px}main{padding:28px;background:white;border-radius:16px}a{color:#066b5b;font-weight:bold}input{max-width:100%}pre{white-space:pre-wrap}</style>
+<main><small>ASOKINI · GTM-T4WD5JW4</small><h1>Meta ট্যাগ Pause করুন</h1>
+<p>Admin → Export Container থেকে প্রকাশিত ভার্সনের JSON ফাইল বাছুন। ফাইলটি এই ব্রাউজারেই থাকবে। মূল ফাইলটি ব্যাকআপ হিসেবে রাখুন।</p>
+<input type=file accept=".json" id="file"><pre id="result" role="status"></pre><a hidden id="save" download="asokini-meta-paused.json">নতুন JSON ডাউনলোড করুন</a>
+<p>Admin → Import Container থেকে নতুন Workspace বাছুন। Merge করে একই নামের ট্যাগ আপডেট করুন। Preview-তে শুধু তালিকার সাতটি ট্যাগ বদলেছে কি না দেখুন। Direct Pixel ও GA4 পরীক্ষা করে তারপর Publish করুন।</p></main>
+<script>
+const save=document.querySelector('#save'), result=document.querySelector('#result');
+document.querySelector('#file').onchange=async e=>{
+save.hidden=true; result.textContent=''; const file=e.target.files[0];if(!file)return;
+try{
+const data=JSON.parse(await file.text());
+const version = data.containerVersion;
+if (version?.container?.publicId !== "GTM-T4WD5JW4") throw new Error("Unexpected container");
+
+// Only modify the Meta tags identified in the published Asokini container.
+const htmlPixels = { 26: "1556670032312549", 75: "1733701318035292" };
+const templates = ["116", "117", "118", "119", "120"];
+for (const id of [...Object.keys(htmlPixels), ...templates]) {
+  const tag = version.tag.find(t => String(t.tagId) === id);
+  const params = tag?.parameter ?? [];
+  const html = params.find(p => p.key === "html")?.value ?? "";
+  const matches = templates.includes(id)
+    ? tag?.type === "cvt_5RM3Q" && params.some(p => p.key === "pixelId")
+    : tag?.type === "html" && html.includes("fbevents.js") && html.includes(htmlPixels[id]);
+  if (!matches) throw new Error("Review changed or missing tag " + id);
+  tag.paused = true;
+}
+
+result.textContent=version.tag.filter(t=>[...Object.keys(htmlPixels),...templates].includes(String(t.tagId))).map(t=>t.tagId+'  '+t.name).join('\n');
+save.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));save.hidden=false;
+}catch(error){result.textContent=error.message}
+};
+</script></html>

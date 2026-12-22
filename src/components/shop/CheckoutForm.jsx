@@ -216,7 +216,8 @@ export default function CheckoutForm({
         const itemValue = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
         const shipping = Number(createdOrder.deliveryCharge ?? Math.max(0, purchaseValue - itemValue));
 
-        const purchaseId = createdOrder.metaEventId || eventId;
+        // Match the CAPI fallback when the order has no stored Meta event ID.
+        const purchaseId = createdOrder.metaEventId || createdOrder.orderNumber;
         dispatchTracking({
           type: "gtm",
           payload: {

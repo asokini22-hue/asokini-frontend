@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense } from "react";
+import { flushFailedEvents } from "@/lib/trackingQueue";
+import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, PackageSearch, ShoppingBag, Copy } from "lucide-react";
@@ -15,6 +16,14 @@ function OrderSuccessContent() {
   const subtotal = searchParams.get("subtotal");
   const deliveryCharge = searchParams.get("deliveryCharge");
   const total = searchParams.get("total");
+
+  // Only retry events saved after a successful checkout. Never trust URL totals.
+  useEffect(() => {
+    if (!orderNumber) return;
+    flushFailedEvents();
+    const timer = window.setTimeout(flushFailedEvents, 1500);
+    return () => window.clearTimeout(timer);
+  }, [orderNumber]);
 
   const handleCopy = () => {
     if (!orderNumber) return;

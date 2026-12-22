@@ -3,6 +3,7 @@ const STORAGE_KEY = "asokini_failed_tracking_events";
 const MAX_EVENTS = 50;
 const MAX_EVENT_AGE_MS = 24 * 60 * 60 * 1000;
 
+let pixelsReady = false;
 let activePixels = new Set();
 let fallback = null;
 
@@ -35,7 +36,8 @@ function writeQueue(events) {
   }
 }
 
-export function setQueuePixels(ids) {
+export function setQueuePixels(ids, ready = true) {
+  pixelsReady = ready;
   activePixels = ids;
 }
 
@@ -74,11 +76,17 @@ export function flushFailedEvents() {
   if (typeof window === "undefined") return;
   const events = readQueue();
   const oldestAllowed = Date.now() - MAX_EVENT_AGE_MS;
-  const remaining = events.filter((event) =>
+  // Resolve delayed settings once, then retry only the pixels that failed.
+  let resolved = false;
+  const remaining = events.flatMap((event) => {
+    if (!event?.pendingPixels || !pixelsReady) return [event];
+    resolved = true;
+    return Array.from(activePixels, pixelId => ({ ...event, pendingPixels: false, pixelId }));
+  }).filter((event) =>
     event?.queuedAt > oldestAllowed &&
     ["meta", "meta_purchase", "gtm"].includes(event.type) && !send(event)
   );
-  if (remaining.length !== events.length || fallback !== null) writeQueue(remaining);
+  if (resolved || remaining.length !== events.length || fallback !== null) writeQueue(remaining);
 }
 
 export function startFailedEventQueue() {

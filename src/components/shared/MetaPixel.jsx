@@ -31,11 +31,12 @@ export default function MetaPixel({ settings: initialSettings }) {
   const pixel2Id = settings?.pixel2Enabled && pathname && !pathname.startsWith("/admin") && /^\d+$/.test(secondId)
     ? secondId : null;
 
+  const ready = Boolean(settings && pathname && !pathname.startsWith("/admin"));
   useLayoutEffect(() => {
-    configurePixels([pixelId, pixel2Id]);
+    configurePixels([pixelId, pixel2Id], ready);
     flushFailedEvents();
-    return () => configurePixels([]);
-  }, [pixelId, pixel2Id]);
+    return () => configurePixels([], false);
+  }, [pixelId, pixel2Id, ready]);
 
   if (!pixelId && !pixel2Id) return null;
 

@@ -3,6 +3,7 @@ import { dispatchTracking, setQueuePixels } from "@/lib/trackingQueue";
 export const FB_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID;
 
 const initializedPixels = new Set();
+let settingsReady = false;
 let activePixels = new Set();
 
 function hasPixelInitialization(fbq, pixelId) {
@@ -20,9 +21,10 @@ function hasPixelInitialization(fbq, pixelId) {
   }
 }
 
-export function configurePixels(ids) {
+export function configurePixels(ids, ready = true) {
+  settingsReady = ready;
   activePixels = new Set(ids.filter(Boolean));
-  setQueuePixels(activePixels);
+  setQueuePixels(activePixels, ready);
   activePixels.forEach(initializePixel);
 }
 
@@ -66,6 +68,10 @@ export function generateEventId() {
 export function trackMeta(eventName, details = {}, eventId = generateEventId()) {
   if (typeof window === "undefined" || !eventId) return;
 
+  if (!settingsReady && ["Purchase", "InitiateCheckout"].includes(eventName)) {
+    dispatchTracking({ type: "meta", pendingPixels: true, eventName, details, eventId });
+    return;
+  }
   for (const pixelId of activePixels) {
     dispatchTracking({ type: "meta", pixelId, eventName, details, eventId });
   }

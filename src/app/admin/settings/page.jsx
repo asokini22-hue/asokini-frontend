@@ -5,10 +5,47 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Save, Loader2, Globe, Bell, BarChart3 } from "lucide-react";
 import { useSettings } from "@/hooks/useSettings";
-import { updateAdminSettings } from "@/services/admin.service";
+import { getMetaStatus, updateAdminSettings } from "@/services/admin.service";
 import { getSettings } from "@/services/category.service";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { DEFAULT_DELIVERY_CHARGES } from "@/lib/utils";
+
+function MetaDeliveryStatus() {
+  const { t } = useLanguage();
+  const check = useMutation({ mutationFn: getMetaStatus });
+  const status = check.data?.data;
+  return (
+    <div className="mt-4 space-y-2 rounded-lg border p-4 text-sm">
+      <button type="button" className="rounded bg-slate-800 px-3 py-2 text-white"
+        disabled={check.isPending} onClick={() => check.mutate()}>
+        {check.isPending ? "…" : t("সার্ভারের Purchase রিপোর্ট দেখুন", "Check server purchases")}
+      </button>
+      {check.isError && <p role="alert">{t("রিপোর্ট পাওয়া যায়নি। অ্যাডমিন লগইন ও ব্যাকএন্ড আপডেট যাচাই করুন।", "Report unavailable. Check admin login and backend version.")}</p>}
+      {status && <>
+        <p>{status.purchaseEventOn} · {status.graphVersion} · Test code {status.testCodeAttached ? "ON" : "OFF"}</p>
+        {status.pixels.map((pixel, index) => {
+          const result = pixel.lastDelivery;
+          const label = !pixel.enabled ? t("বন্ধ", "Off")
+            : !pixel.validIdFormat ? t("ID সঠিক নয়", "Invalid ID")
+            : !pixel.tokenConfigured ? t("টোকেন নেই", "Missing token")
+            : !result ? t("সাম্প্রতিক ফলাফল নেই", "No recent result")
+            : result.status === "accepted" ? t("Meta গ্রহণ করেছে", "Accepted by Meta")
+            : result.status === "network" ? t("নেটওয়ার্ক ত্রুটি", "Network error")
+            : t("Meta গ্রহণ নিশ্চিত করেনি", "Acceptance unconfirmed");
+          return <p key={index}>Pixel {index + 1} · {label}
+            {result && <> · {result.orderNumber} · {new Date(result.at).toLocaleString()}
+              {result.httpStatus && ` · HTTP ${result.httpStatus}`}
+              {result.errorCode && ` · Meta #${result.errorCode}`}
+              {result.subcode && ` / ${result.subcode}`}
+            </>}
+          </p>;
+        })}
+        <p>{t("উপরে বর্তমান সার্ভার প্রসেসের সর্বশেষ ফলাফল দেখানো হয়। রিস্টার্টে এটি মুছে যায়।", "Latest result per server process. Resets on restart.")}</p>
+        <p>{t("সাম্প্রতিক অর্ডারে সব সক্রিয় Pixel থেকে গ্রহণের নিশ্চিত রেকর্ড", "Recent orders with acceptance recorded for all enabled pixels")} · {status.recentOrders.filter(o => o.purchaseEventSent).length}/{status.recentOrders.length}</p>
+      </>}
+    </div>
+  );
+}
 
 export default function AdminSettingsPage() {
   const queryClient = useQueryClient();
@@ -377,6 +414,7 @@ export default function AdminSettingsPage() {
           <code>.env</code>{" "}
           {t("ফাইলে", "file as")} (Pixel 1 — <code>META_CAPI_ACCESS_TOKEN</code>, Pixel 2 — <code>META_CAPI_ACCESS_TOKEN_2</code>).
         </p>
+        <MetaDeliveryStatus />
       </section>
     </form>
   );

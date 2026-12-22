@@ -1,5 +1,7 @@
 import apiClient, { uncachedGetConfig } from "./apiClient";
 
+export const getMetaStatus = () => apiClient.get("/admin/orders/meta-status", uncachedGetConfig);
+
 const multipartConfig = {
   headers: { "Content-Type": "multipart/form-data" },
 };
