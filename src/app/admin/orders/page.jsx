@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Search,
+  Plus,
   CalendarDays,
   Phone,
   PencilLine,
@@ -26,7 +27,8 @@ import {
 } from "@/services/admin.service";
 import { useSettings } from "@/hooks/useSettings";
 import InvoicePrint from "@/components/admin/InvoicePrint";
-import EditOrderModal from "@/components/admin/EditOrderModal";
+import OrderModal from "@/components/admin/OrderModal";
+import { manualOrderSources } from "@/lib/orderSources";
 import { formatDeliveryCharge, formatPrice, toBanglaDigits } from "@/lib/utils";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 
@@ -76,9 +78,15 @@ function AdminOrdersContent() {
   const todayOnly = searchParams.get("today") === "1";
   const [searchInput, setSearchInput] = useState(searchParams.get("q") || "");
   const activeQuery = searchParams.get("q") || "";
+  const source = searchParams.get("source") || "";
+  const searchFilter = {
+    ...(activeQuery ? { q: activeQuery } : {}),
+    ...(source ? { source } : {}),
+  };
 
   const [invoiceOrder, setInvoiceOrder] = useState(null);
   const [editingOrder, setEditingOrder] = useState(null);
+  const [creating, setCreating] = useState(false);
   const [shipModalOrder, setShipModalOrder] = useState(null);
   const [courierName, setCourierName] = useState("Steadfast");
   const [trackingCode, setTrackingCode] = useState("");
@@ -88,13 +96,13 @@ function AdminOrdersContent() {
   const settings = settingsRes?.data || null;
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["admin-orders", "list", activeStatus, activeQuery, todayOnly],
+    queryKey: ["admin-orders", "list", activeStatus, searchFilter, todayOnly],
     queryFn: () =>
       getAdminOrders({
         includeCounts: 1,
         ...(todayOnly ? { today: 1 } : {}),
         ...(activeStatus ? { status: activeStatus } : {}),
-        ...(activeQuery ? { q: activeQuery } : {}),
+        ...searchFilter,
       }),
     staleTime: 15 * 1000,
     refetchInterval: 30_000,
@@ -102,8 +110,8 @@ function AdminOrdersContent() {
 
   // Older servers only return the newest 100 rows. Show lower bounds until upgraded.
   const { data: unfiltered } = useQuery({
-    queryKey: ["admin-orders", "fallback", activeQuery],
-    queryFn: () => getAdminOrders(activeQuery ? { q: activeQuery } : {}),
+    queryKey: ["admin-orders", "fallback", searchFilter],
+    queryFn: () => getAdminOrders(searchFilter),
     enabled: Boolean(activeStatus && data && !data.meta?.counts),
     refetchInterval: 30_000,
   });
@@ -181,8 +189,9 @@ function AdminOrdersContent() {
     },
   });
 
-  const updateUrl = (nextStatus, nextQ, nextToday = todayOnly) => {
+  const updateUrl = (nextStatus, nextQ, nextToday = todayOnly, nextSource = source) => {
     const params = new URLSearchParams();
+    if (nextSource) params.set("source", nextSource);
     if (nextToday) params.set("today", "1");
     if (nextStatus) params.set("status", nextStatus);
     if (nextQ) params.set("q", nextQ);
@@ -238,7 +247,7 @@ function AdminOrdersContent() {
   return (
     <div className="space-y-5">
       {/* হেডার ও সার্চ */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
             {t("অর্ডার ম্যানেজমেন্ট", "Order management")}
@@ -251,23 +260,38 @@ function AdminOrdersContent() {
           </p>
         </div>
 
-        <form onSubmit={handleSearch} className="flex gap-2 w-full md:w-80">
-          <div className="relative flex-1">
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={t("অর্ডার নম্বর, ফোন বা নাম...", "Order number, phone, or name...")}
-              className="w-full h-10 pl-3 pr-9 rounded-xl border border-gray-300 bg-white text-sm focus:outline-none focus:border-orange-500"
-            />
-            <Search className="w-4 h-4 text-gray-400 absolute right-3 top-3" />
-          </div>
-          <button
-            type="submit"
-            className="px-4 h-10 bg-gray-900 hover:bg-orange-600 text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            {t("খুঁজুন", "Search")}
+        <form onSubmit={handleSearch} className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:shrink-0">
+          <button type="button" onClick={() => setCreating(true)}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-600 px-4 text-sm font-bold text-white hover:bg-orange-700">
+            <Plus size={18} />{t("নতুন অর্ডার", "Create order")}
           </button>
+          <select aria-label={t("অর্ডারের উৎস", "Order source")} value={source}
+            onChange={(e) => updateUrl(activeStatus, activeQuery, todayOnly, e.target.value)}
+            className="h-10 min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-2 text-sm sm:max-w-44 sm:flex-none">
+            <option value="">{t("সব উৎস", "All sources")}</option>
+            <option value="WEBSITE">{t("ওয়েবসাইট", "Website")}</option>
+            {Object.entries(manualOrderSources).map(([key, labels]) =>
+              <option key={key} value={key}>{t(...labels)}</option>
+            )}
+          </select>
+          <div className="flex w-full gap-2 sm:w-72">
+            <div className="relative min-w-0 flex-1">
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={t("অর্ডার নম্বর, ফোন বা নাম...", "Order number, phone, or name...")}
+                className="w-full h-10 pl-3 pr-9 rounded-xl border border-gray-300 bg-white text-sm focus:outline-none focus:border-orange-500"
+              />
+              <Search className="w-4 h-4 text-gray-400 absolute right-3 top-3" />
+            </div>
+            <button
+              type="submit"
+              className="px-4 h-10 bg-gray-900 hover:bg-orange-600 text-white text-sm font-semibold rounded-xl transition-colors"
+            >
+              {t("খুঁজুন", "Search")}
+            </button>
+          </div>
         </form>
       </div>
 
@@ -362,6 +386,11 @@ function AdminOrdersContent() {
                     >
                       {t(badge.label, badge.englishLabel)}
                     </span>
+                    {manualOrderSources[order.orderSource] && (
+                      <span className="rounded-md bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-800">
+                        {t(...manualOrderSources[order.orderSource])}
+                      </span>
+                    )}
                     <span className="text-xs text-gray-400">
                       {order.createdAt
                         ? new Date(order.createdAt).toLocaleString(language === "en" ? "en-GB" : "bn-BD")
@@ -638,8 +667,22 @@ function AdminOrdersContent() {
         </div>
       )}
 
+      {creating && (
+        <OrderModal
+          settings={settings}
+          onClose={() => setCreating(false)}
+          onSaved={(created) => {
+            setCreating(false);
+            setSearchInput("");
+            updateUrl("PENDING", "", false, "");
+            invalidateOrders();
+            toast.success(t("অর্ডার তৈরি হয়েছে", "Order created") + " · " + created.orderNumber);
+          }}
+        />
+      )}
+
       {editingOrder && (
-        <EditOrderModal
+        <OrderModal
           order={editingOrder}
           onClose={() => setEditingOrder(null)}
           onSaved={(updated) => {

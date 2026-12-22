@@ -5,7 +5,9 @@ import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import {
   Check, Loader2, Minus, PencilLine, Plus, ShoppingBag, StickyNote, Trash2, UserRound, X,
 } from "lucide-react";
-import { editAdminOrder, getAdminProduct } from "@/services/admin.service";
+import { createAdminOrder, editAdminOrder, getAdminProduct } from "@/services/admin.service";
+import { manualOrderSources } from "@/lib/orderSources";
+import { hasFreeDelivery } from "@/lib/productDelivery";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { formatDeliveryCharge, formatPrice } from "@/lib/utils";
 import OrderProductPicker from "./OrderProductPicker";
@@ -21,7 +23,10 @@ function optionPrice(order, product, variant) {
   return previous?.unitPrice ?? (variant ? variant.salePrice ?? variant.price : product.salePrice ?? product.basePrice);
 }
 
-export default function EditOrderModal({ order, onClose, onSaved }) {
+const newOrder = { items: [] };
+
+export default function OrderModal({ order = newOrder, settings, onClose, onSaved }) {
+  const creating = order === newOrder;
   const { t, language } = useLanguage();
   const money = (amount) => formatPrice(amount, language);
   const client = useQueryClient();
@@ -30,6 +35,8 @@ export default function EditOrderModal({ order, onClose, onSaved }) {
   const [picking, setPicking] = useState(false);
   const [rows, setRows] = useState(order.items);
   const [discount, setDiscount] = useState(order.discount ?? 0);
+  const [district, setDistrict] = useState("ঢাকা");
+  const [waiveDelivery, setWaiveDelivery] = useState(false);
   const [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
 
@@ -54,11 +61,17 @@ export default function EditOrderModal({ order, onClose, onSaved }) {
   });
   const products = new Map(ids.map((id, i) => [id, queries[i].data?.data]));
   const save = useMutation({
-    mutationFn: (payload) => editAdminOrder(order.id, payload),
+    mutationFn: (payload) => creating ? createAdminOrder(payload) : editAdminOrder(order.id, payload),
     onSuccess: ({ data }) => onSaved(data),
     onError: (err) => {
       setError(err.message || t("সেভ করা যায়নি।", "Could not save changes."));
-      if (err.status === 409) client.invalidateQueries({ queryKey: ["admin-orders"] });
+      if (err.status === 409) {
+        client.invalidateQueries({ queryKey: ["admin-orders"] });
+        if (creating) {
+          client.invalidateQueries({ queryKey: ["site-settings"] });
+          client.invalidateQueries({ queryKey: ["edit-order-product"] });
+        }
+      }
     },
   });
 
@@ -75,8 +88,12 @@ export default function EditOrderModal({ order, onClose, onSaved }) {
   });
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.row.quantity, 0);
   const invalidDiscount = !Number.isInteger(Number(discount)) || discount < 0 || discount > subtotal;
-  const ready = lines.length > 0 && lines.every((line) => line.valid) && !invalidDiscount;
-  const total = subtotal + order.deliveryCharge - Number(discount);
+  const freeByProduct = lines.length > 0 && lines.every(({ product }) => hasFreeDelivery(product));
+  const zoneCharge = district === "ঢাকা" ? settings?.deliveryChargeDhaka : settings?.deliveryChargeOutside;
+  const deliveryCharge = creating ? (waiveDelivery || freeByProduct ? 0 : zoneCharge) : order.deliveryCharge;
+  const ready = lines.length > 0 && lines.every((line) => line.valid) && !invalidDiscount
+    && Number.isFinite(deliveryCharge) && !queries.some((query) => query.isFetching);
+  const total = subtotal + deliveryCharge - Number(discount);
 
   function close() {
     if (save.isPending) return;
@@ -133,8 +150,10 @@ export default function EditOrderModal({ order, onClose, onSaved }) {
       return setError(t("সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।", "Enter a valid 11-digit Bangladeshi mobile number."));
     }
     save.mutate({
-      updatedAt: order.updatedAt,
-      customer: { name, phone, address },
+      ...(creating
+        ? { orderSource: fields.get("orderSource"), freeDelivery: waiveDelivery }
+        : { updatedAt: order.updatedAt }),
+      customer: { name, phone, address, ...(creating ? { district } : {}) },
       items: rows.map(({ productId, variantId, quantity }) => ({ productId, variantId, quantity: Number(quantity) })),
       discount: Number(discount),
       adminNote: fields.get("adminNote").trim(),
@@ -150,10 +169,16 @@ export default function EditOrderModal({ order, onClose, onSaved }) {
           if (event.key === "Enter" && event.target.tagName === "INPUT") event.preventDefault();
         }}>
         <header className="flex items-center gap-3 bg-slate-900 px-4 py-3 text-white sm:px-6 sm:py-4">
-          <span className="grid size-10 place-items-center rounded-xl bg-blue-600"><PencilLine size={20} /></span>
+          <span className="grid size-10 place-items-center rounded-xl bg-blue-600">
+            {creating ? <Plus size={20} /> : <PencilLine size={20} />}
+          </span>
           <div className="flex-1">
-            <h2 id="edit-order-title" className="text-lg font-bold">{t("অর্ডার এডিট", "Edit order")}</h2>
-            <div className="text-xs font-medium tracking-wide text-slate-300">{order.orderNumber}</div>
+            <h2 id="edit-order-title" className="text-lg font-bold">
+              {creating ? t("নতুন অর্ডার", "Create order") : t("অর্ডার এডিট", "Edit order")}
+            </h2>
+            <div className="text-xs font-medium text-slate-300">
+              {creating ? t("কনফার্ম করলে স্টক কমবে", "Stock updates on confirmation") : order.orderNumber}
+            </div>
           </div>
           <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">{t("পেন্ডিং", "Pending")}</span>
           <button type="button" onClick={close} disabled={save.isPending} aria-label={t("বন্ধ করুন", "Close")}
@@ -167,6 +192,15 @@ export default function EditOrderModal({ order, onClose, onSaved }) {
                 <h3 className="flex items-center gap-2 text-sm font-bold text-sky-800">
                   <UserRound size={17} />{t("কাস্টমারের তথ্য", "Customer details")}
                 </h3>
+                {creating && (
+                  <label className="block">{t("অর্ডারের উৎস", "Order source")}
+                    <select name="orderSource" className={input} onChange={markChanged} defaultValue="MESSENGER">
+                      {Object.entries(manualOrderSources).map(([key, labels]) =>
+                        <option key={key} value={key}>{t(...labels)}</option>
+                      )}
+                    </select>
+                  </label>
+                )}
                 <label className="block">{t("কাস্টমারের নাম", "Customer name")}
                   <input name="name" defaultValue={order.customerName} onChange={markChanged}
                     required minLength={2} maxLength={60} className={input} />
@@ -179,14 +213,24 @@ export default function EditOrderModal({ order, onClose, onSaved }) {
                   <textarea name="address" defaultValue={order.address} onChange={markChanged} rows={2}
                     required minLength={5} maxLength={250} className={input} />
                 </label>
-                <p className="font-medium text-slate-500">{[order.area, order.district].filter(Boolean).join(", ")}</p>
+                {creating ? (
+                  <label className="block">{t("ডেলিভারি এলাকা", "Delivery zone")}
+                    <select className={input} value={district}
+                      onChange={(e) => { markChanged(); setDistrict(e.target.value); }}>
+                      <option value="ঢাকা">{t("ঢাকার ভেতরে", "Inside Dhaka")}</option>
+                      <option value="ঢাকার বাইরে">{t("ঢাকার বাইরে", "Outside Dhaka")}</option>
+                    </select>
+                  </label>
+                ) : <p className="font-medium text-slate-500">{[order.area, order.district].filter(Boolean).join(", ")}</p>}
               </section>
               <label className="block rounded-xl border border-violet-200 bg-violet-50 p-4">
                 <span className="flex items-center gap-2 font-bold text-violet-900">
                   <StickyNote size={17} />{t("অ্যাডমিন নোট", "Admin note")}
                 </span>
                 <textarea name="adminNote" defaultValue={order.adminNote ?? ""} maxLength={250} rows={2}
-                  className={input} onChange={markChanged} placeholder={t("ফোনে কী কথা হয়েছে?", "Add call details…")} />
+                  className={input} onChange={markChanged} placeholder={creating
+                    ? t("ক্যাম্পেইনের নাম বা কথোপকথনের তথ্য", "Campaign name or conversation notes")
+                    : t("ফোনে কী কথা হয়েছে?", "Add call details…")} />
                 <span className="text-xs text-violet-800">{t("শুধু অ্যাডমিন দেখবেন", "Visible only to admins")}</span>
               </label>
             </div>
@@ -204,7 +248,7 @@ export default function EditOrderModal({ order, onClose, onSaved }) {
                   </button>
                 </div>
                 {picking && <OrderProductPicker onAdd={addProduct} />}
-                {!rows.length && <p role="alert" className="text-rose-700">{t("অন্তত একটি পণ্য যোগ করুন।", "Add at least one product.")}</p>}
+                {!rows.length && !picking && <p className="text-slate-600">{t("অন্তত একটি পণ্য যোগ করুন।", "Add at least one product.")}</p>}
                 {lines.map(({ row, product, needsVariant, price, stock, limit, valid }) => {
                   const query = queries[ids.indexOf(row.productId)];
                   const title = product?.name ?? row.productName;
@@ -275,7 +319,22 @@ export default function EditOrderModal({ order, onClose, onSaved }) {
 
               <section className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-slate-800">
                 <div className="flex justify-between"><span>{t("পণ্যের মোট দাম", "Subtotal")}</span><strong>{money(subtotal)}</strong></div>
-                <div className="flex justify-between"><span>{t("ডেলিভারি চার্জ", "Delivery charge")}</span><span>{formatDeliveryCharge(order.deliveryCharge, language)}</span></div>
+                <div className="flex justify-between"><span>{t("ডেলিভারি চার্জ", "Delivery charge")}</span>
+                  <span>{Number.isFinite(deliveryCharge) ? formatDeliveryCharge(deliveryCharge, language) : "—"}</span>
+                </div>
+                {creating && (
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={waiveDelivery || freeByProduct} disabled={freeByProduct}
+                      onChange={(e) => { markChanged(); setWaiveDelivery(e.target.checked); }} />
+                    {freeByProduct ? t("পণ্যের অফারে ফ্রি ডেলিভারি", "Free delivery included") : t("ডেলিভারি চার্জ মওকুফ", "Waive delivery charge")}
+                  </label>
+                )}
+                {creating && !Number.isFinite(deliveryCharge) && (
+                  <button type="button" className="text-rose-800 underline"
+                    onClick={() => client.invalidateQueries({ queryKey: ["site-settings"] })}>
+                    {t("ডেলিভারি চার্জ আবার লোড করুন", "Reload delivery charges")}
+                  </button>
+                )}
                 <label className="flex items-center justify-between gap-2 font-bold text-emerald-900">
                   {t("ছাড় (৳)", "Discount (৳)")}
                   <input type="number" inputMode="numeric" min={0} max={subtotal} value={discount}
@@ -301,7 +360,7 @@ export default function EditOrderModal({ order, onClose, onSaved }) {
               <button type="submit" disabled={!ready || save.isPending || picking || !dirty}
                 className="flex items-center gap-2 rounded-xl bg-blue-600 px-3 py-2.5 font-bold text-white hover:bg-blue-700 disabled:opacity-50 sm:px-5">
                 {save.isPending ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
-                {t("সেভ করুন", "Save changes")}
+                {creating ? t("অর্ডার তৈরি করুন", "Create order") : t("সেভ করুন", "Save changes")}
               </button>
             </div>
           </div>

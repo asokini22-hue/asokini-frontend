@@ -30,6 +30,7 @@ export const deleteAdminProduct = (id) =>
 // অর্ডার ম্যানেজমেন্ট ও স্টক ট্রানজেকশন
 export const getAdminOrders = (params = {}) =>
   apiClient.get("/admin/orders", { params });
+export const createAdminOrder = (payload) => apiClient.post("/admin/orders", payload);
 export const editAdminOrder = (id, payload) =>
   apiClient.patch(`/admin/orders/${id}/edit`, payload);
 export const confirmAdminOrder = (id) =>
