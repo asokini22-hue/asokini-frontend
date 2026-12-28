@@ -30,7 +30,8 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default async function ProductDetailPage({ params }) {
+export default async function ProductDetailPage({ params, searchParams }) {
+  const { variant } = await searchParams;
   const { slug } = await params;
   const [{ status, product }, settings] = await Promise.all([
     getProductBySlugServer(slug),
@@ -71,7 +72,7 @@ export default async function ProductDetailPage({ params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <ProductDetailClient product={product} settings={settings} />
+      <ProductDetailClient key={product.id + (variant || "")} initialVariantId={variant} product={product} settings={settings} />
     </>
   );
 }

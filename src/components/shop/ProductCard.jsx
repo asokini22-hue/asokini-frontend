@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -24,10 +25,21 @@ export default function ProductCard({ product, priority = false, variant = "defa
 
   const images = product?.images || [];
   const imageUrl = images.find((img) => img.isPrimary)?.url || images[0]?.url;
-  const primaryImage = imageUrl || "/placeholder.png";
+
   const isFlashSale = variant === "flashSale";
 
   const variants = product?.variants || [];
+  const [previewId, setPreviewId] = useState(null);
+  const colors = new Map();
+  for (const option of variants) {
+    const key = option.color?.trim().toLowerCase();
+    if (!key || !option.imageUrl || !images.some((image) => image.url === option.imageUrl)) continue;
+    if (!colors.has(key) || (!colors.get(key).stock && option.stock)) colors.set(key, option);
+  }
+  const previews = [...colors.values()];
+  const preview = previews.find((option) => option.id === previewId);
+  const primaryImage = preview?.imageUrl || imageUrl || "/placeholder.png";
+  const productHref = `/products/${product.slug}${preview ? "?variant=" + encodeURIComponent(preview.id) : ""}`;
   const hasVariants = variants.length > 0;
 
   // ডকুমেন্টেশন §৫(গ) অনুযায়ী effectivePrice, প্রাইস রেঞ্জ ও ডিসকাউন্ট হিসাব
@@ -70,7 +82,7 @@ export default function ProductCard({ product, priority = false, variant = "defa
 
     // ভ্যারিয়েন্ট থাকলে সিলেক্ট করার জন্য প্রোডাক্ট পেজে নিয়ে যাবে
     if (hasVariants) {
-      router.push(`/products/${product.slug}`);
+      router.push(productHref);
       return;
     }
 
@@ -95,7 +107,7 @@ export default function ProductCard({ product, priority = false, variant = "defa
     >
       {/* প্রোডাক্ট ইমেজ ও ব্যাজ */}
       <Link
-        href={`/products/${product.slug}`}
+        href={productHref}
         aria-label={isFlashSale && !imageUrl ? product.name : undefined}
         className={isFlashSale
           ? "relative grid aspect-square w-full place-items-center overflow-hidden rounded-xl bg-stone-50 sm:aspect-[5/4] sm:rounded-2xl"
@@ -141,13 +153,28 @@ export default function ProductCard({ product, priority = false, variant = "defa
       {/* প্রোডাক্ট তথ্য */}
       <div className={isFlashSale ? "flex flex-1 flex-col pt-2.5 sm:pt-3" : "p-3 flex flex-col flex-1"}>
         <Link
-          href={`/products/${product.slug}`}
+          href={productHref}
           className={isFlashSale
             ? "line-clamp-2 min-h-[2.5em] text-sm leading-tight font-bold wrap-anywhere text-slate-900 transition-colors hover:text-orange-700 sm:text-base"
             : "text-base font-semibold text-gray-900 hover:text-orange-600 line-clamp-2 min-h-[2.5rem] leading-snug transition-colors"}
         >
           {product.name}
         </Link>
+        {previews.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1">
+            {previews.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={option === preview}
+                onClick={() => setPreviewId(option.id)}
+                className="rounded-lg border border-gray-200 px-2 py-1 text-xs text-gray-700 hover:border-orange-400 aria-pressed:border-orange-500 aria-pressed:bg-orange-50"
+              >
+                {option.color}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* প্রাইসিং */}
         <div className={isFlashSale ? "mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5" : "mt-2 flex items-baseline gap-2 flex-wrap"}>
@@ -185,7 +212,7 @@ export default function ProductCard({ product, priority = false, variant = "defa
 
           {!isFlashSale && (
             <Link
-              href={`/products/${product.slug}`}
+              href={productHref}
               aria-label={t("বিস্তারিত দেখুন", "View details")}
               className="h-9 w-9 shrink-0 rounded-lg border border-orange-200 bg-orange-50 hover:bg-orange-500 text-orange-600 hover:text-white flex items-center justify-center transition-colors"
             >

@@ -25,6 +25,8 @@ import {
   Wand2,
   X,
 } from "lucide-react";
+import ProductHighlights from "../shop/ProductHighlights";
+import Image from "next/image";
 import ImageUploader from "./ImageUploader";
 import { getCategories } from "@/services/category.service";
 import {
@@ -374,6 +376,10 @@ export default function ProductForm({ initialData = null }) {
 
   const [existingImages, setExistingImages] = useState(initialData?.images || []);
   const [uploadingProductImages, setUploadingProductImages] = useState(0);
+  const [colorImages, setColorImages] = useState(() => Object.fromEntries(
+    (initialData?.variants || []).filter((v) => v.color && v.imageUrl)
+      .map((v) => [variantOptionKey("color", v.color), v.imageUrl])
+  ));
   const [variants, setVariants] = useState(() =>
     normalizeVariantSizes(initialData?.variants || []).map((variant) => {
       const size = readVariantSize(variant.size);
@@ -718,6 +724,9 @@ export default function ProductForm({ initialData = null }) {
         ...(variant.id ? { id: variant.id } : {}),
         name,
         color: color || null,
+        imageUrl: color ? existingImages.find((image) =>
+          image.url === colorImages[variantOptionKey("color", color)]
+        )?.url ?? null : null,
         size: size || null,
         sku: variant.sku.trim() || null,
         price,
@@ -931,11 +940,13 @@ export default function ProductForm({ initialData = null }) {
               সংক্ষিপ্ত বিবরণ (Short Description)
             </label>
             <textarea
-              rows={2}
+              rows={5}
+              placeholder="One feature per line"
               value={form.shortDesc}
               onChange={(e) => setForm({ ...form, shortDesc: e.target.value })}
               className="w-full p-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500 resize-none"
             />
+            <ProductHighlights description={form.shortDesc} />
           </div>
 
           <div>
@@ -1115,6 +1126,25 @@ export default function ProductForm({ initialData = null }) {
           </div>
         </div>
 
+        {existingImages.length > 0 && [...new Map(variants
+          .filter((v) => v.kind === "options" && v.color.trim() && !v.color.includes(","))
+          .map((v) => [variantOptionKey("color", v.color), v.color.trim()])
+        )].map(([key, color]) => (
+          <fieldset key={key} className="flex flex-wrap items-center gap-2">
+            <legend className="mb-2 text-sm font-semibold">{color} {t("রঙের ছবি", "image")}</legend>
+            {existingImages.map(({ url }, index) => (
+              <button
+                key={url}
+                type="button"
+                aria-pressed={colorImages[key] === url}
+                onClick={() => setColorImages((prev) => ({ ...prev, [key]: prev[key] === url ? null : url }))}
+                className="rounded-lg border-2 border-gray-200 p-1 aria-pressed:border-orange-500"
+              >
+                <Image unoptimized src={url} width={52} height={52} alt={color + " " + (index + 1)} className="size-13 object-contain" />
+              </button>
+            ))}
+          </fieldset>
+        ))}
         {variants.length > 0 && (
           <div className="space-y-2">
             {variants.map((v, idx) => (

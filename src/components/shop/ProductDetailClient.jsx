@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import ProductHighlights from "./ProductHighlights";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -38,6 +39,7 @@ const airPumpOptions = [
 export default function ProductDetailClient({
   product,
   settings,
+  initialVariantId,
   focusedMode = false,
 }) {
   const router = useRouter();
@@ -50,15 +52,11 @@ export default function ProductDetailClient({
     ? [...product.images].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
     : [{ url: "/placeholder.png" }];
   const [imageIndex, setImageIndex] = useState(null);
-  const selectedImageIndex = images[imageIndex]
-    ? imageIndex
-    : Math.max(0, images.findIndex((image) => image.isPrimary));
-  const selectedImage = images[selectedImageIndex].url;
 
   const variants = normalizeVariantSizes(product?.variants || []);
   const hasVariants = variants.length > 0;
 
-  const [selectedVariantId, setSelectedVariantId] = useState(null);
+  const [selectedVariantId, setSelectedVariantId] = useState(initialVariantId);
   const [selectedPumpType, setSelectedPumpType] = useState("analog");
   const isAirPumpPage = !focusedMode && product.slug === "car-air-pump";
   const pumpOptions = isAirPumpPage
@@ -73,6 +71,12 @@ export default function ProductDetailClient({
     : variants.find((variant) => variant.id === selectedVariantId)
       ?? variants.find((variant) => variant.stock > 0)
       ?? variants[0];
+  const variantIndex = images.findIndex((image) => image.url === selectedVariant?.imageUrl);
+  const defaultIndex = variantIndex >= 0
+    ? variantIndex
+    : Math.max(0, images.findIndex((image) => image.isPrimary));
+  const selectedImageIndex = images[imageIndex] ? imageIndex : defaultIndex;
+  const selectedImage = images[selectedImageIndex].url;
   const [requestedQuantity, setQuantity] = useState(1);
 
   // The existing product can still be sold as Analog while it has no variant records.
@@ -121,7 +125,7 @@ export default function ProductDetailClient({
               key={id}
               type="button"
               aria-pressed={selected}
-              onClick={() => setSelectedPumpType(id)}
+              onClick={() => { setImageIndex(null); setSelectedPumpType(id); }}
               className={`flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-xl border px-3 py-2 text-left text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${selected ? "border-orange-500 bg-orange-100 text-orange-900" : "border-gray-300 bg-white text-gray-800 hover:border-orange-400"}`}
             >
               <span>{t(labelBn, label)}</span>
@@ -135,7 +139,10 @@ export default function ProductDetailClient({
     <ProductVariantPicker
       variants={variants}
       selected={selectedVariant}
-      onSelect={setSelectedVariantId}
+      onSelect={(id) => {
+        setImageIndex(null);
+        setSelectedVariantId(id);
+      }}
       allowPreorder={product.allowPreorder}
     />
   );
@@ -193,7 +200,7 @@ export default function ProductDetailClient({
     slug: product.slug,
     name: product.name,
     variantName: selectedVariant?.name || null,
-    image: selectedImage,
+    image: variantIndex >= 0 ? images[variantIndex].url : selectedImage,
     price: effectivePrice,
     quantity,
   };
@@ -292,11 +299,7 @@ export default function ProductDetailClient({
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
               {product.name}
             </h1>
-            {product.shortDesc && (
-              <p className="text-sm sm:text-base text-gray-600 max-w-2xl mx-auto">
-                {product.shortDesc}
-              </p>
-            )}
+            <ProductHighlights description={product.shortDesc} />
           </div>
         )}
 
@@ -460,11 +463,7 @@ export default function ProductDetailClient({
               </div>
             )}
 
-            {product.shortDesc && (
-              <p className="text-sm text-gray-600 leading-relaxed">
-                {product.shortDesc}
-              </p>
-            )}
+            <ProductHighlights description={product.shortDesc} />
 
             <div className="space-y-3 rounded-2xl border border-orange-100 bg-orange-50/45 p-3 sm:p-4">
               <div className="flex flex-wrap items-center justify-between gap-2" aria-live="polite">
