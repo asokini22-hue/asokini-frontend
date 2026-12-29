@@ -46,3 +46,40 @@ export function normalizeVariantSizes(variants) {
     variant.size ? { ...variant, size: formatVariantSize(variant.size, "ml") } : variant
   );
 }
+
+export function buildVariantRows(groups, existing) {
+  const key = (row) => row.kind === "package"
+    ? JSON.stringify(["package", variantOptionKey("name", row.name)])
+    : JSON.stringify(["options", variantOptionKey("color", row.color),
+        variantOptionKey("size", formatVariantSize(row.size, row.measurement) ?? row.size)]);
+  const used = new Set(existing.map(key));
+  let rows = [{ kind: "options", name: "", size: "", color: "", measurement: "custom" }];
+  for (const { type, values } of groups) {
+    if (!values.length) return [];
+    const choices = new Map();
+    for (const value of values) {
+      const text = value.trim();
+      if (!text) return [];
+      let fields;
+      if (type === "package") fields = { kind: "package", name: text };
+      else if (type === "color") fields = { color: text };
+      else if (type === "ml" || type === "in") {
+        const size = formatVariantSize(text, type);
+        if (!size) return null;
+        fields = { size: readVariantSize(size).value, measurement: type };
+      } else {
+        const size = type === "weight" && /^[0-9০-৯]+(\.[0-9০-৯]+)?$/.test(text) ? text + " g" : text;
+        fields = { size };
+      }
+      choices.set(JSON.stringify(fields).toLowerCase(), fields);
+    }
+    if (choices.size * rows.length > 200) return null;
+    rows = rows.flatMap((row) => Array.from(choices.values(), (fields) => ({ ...row, ...fields })));
+  }
+  return groups.length ? rows.filter((row) => {
+    const signature = key(row);
+    if (used.has(signature)) return false;
+    used.add(signature);
+    return true;
+  }) : [];
+}

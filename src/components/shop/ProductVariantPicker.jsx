@@ -2,9 +2,14 @@
 
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { readVariantSize, variantOptionKey } from "@/lib/productVariants";
-import { toBanglaDigits } from "@/lib/utils";
+import { formatPrice, toBanglaDigits } from "@/lib/utils";
 
 const colorSwatches = {
+  red: { name: "Red", className: "bg-red-500" },
+  blue: { name: "Blue", className: "bg-blue-600" },
+  white: { name: "White", className: "bg-white" },
+  yellow: { name: "Yellow", className: "bg-yellow-400" },
+  purple: { name: "Purple", className: "bg-purple-600" },
   green: { name: "Green", className: "bg-green-600" },
   silver: { name: "Silver", className: "bg-gray-300" },
   pink: { name: "Pink", className: "bg-pink-400" },
@@ -45,10 +50,25 @@ export default function ProductVariantPicker({ variants, selected, onSelect, all
   if (sizeTypes.size === 1 && sizeTypes.has("ml")) sizeLabel = t("ধারণক্ষমতা", "Capacity");
   if (sizeTypes.size === 1 && sizeTypes.has("in")) sizeLabel = t("মাপ", "Dimensions");
 
+  const sizes = options.map((variant) => variant.size).filter(Boolean);
+  if (sizes.length && sizes.every((size) => /[0-9০-৯]\s*(kg|g|gm|গ্রাম|কেজি)$/i.test(size))) {
+    sizeLabel = t("ওজন", "Weight");
+  }
+  const priceLabel = (variant) => formatPrice(variant.salePrice ?? variant.price, language);
+
   if (!variants.length) return null;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
+      {selected && (
+        <div aria-live="polite" className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 text-sm font-bold">
+          <span className="wrap-anywhere text-slate-800">{selected.name}</span>
+          <span className="shrink-0 text-right text-orange-600">
+            {priceLabel(selected)}
+            {!isAvailable(selected) && <span className="block text-xs text-red-600">{outOfStockLabel}</span>}
+          </span>
+        </div>
+      )}
       {[
         { field: "color", label: t("রং", "Color"), defaultLabel: t("ডিফল্ট রং", "Default color") },
         { field: "size", label: sizeLabel, defaultLabel: t("ডিফল্ট", "Default") },
@@ -84,6 +104,9 @@ export default function ProductVariantPicker({ variants, selected, onSelect, all
                     onClick={() => onSelect(variant.id)}
                   >
                     {field === "size" && name ? formatSizeLabel(name, language, t) : swatch?.name || name || defaultLabel}
+                    {(field === "size" || !sizes.length) && (
+                      <span className="ml-1.5 inline-block font-bold">{priceLabel(variant)}</span>
+                    )}
                   </VariantButton>
                 );
               })}
@@ -104,7 +127,7 @@ export default function ProductVariantPicker({ variants, selected, onSelect, all
                 outOfStock={isAvailable(variant) ? null : outOfStockLabel}
                 onClick={() => onSelect(variant.id)}
               >
-                {variant.name}
+                {variant.name} · {priceLabel(variant)}
               </VariantButton>
             ))}
           </div>

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { HOME_PRODUCT_SECTIONS, isHomeSectionTag } from "@/lib/homeProductSections";
 import { SECTION_THEMES } from "@/lib/sectionThemes";
+import VariantBuilder from "./VariantBuilder";
 import { formatVariantSize, normalizeVariantSizes, readVariantSize, variantOptionKey } from "@/lib/productVariants";
 import { FREE_DELIVERY_TAG, hasFreeDelivery } from "@/lib/productDelivery";
 import {
@@ -386,6 +387,7 @@ export default function ProductForm({ initialData = null }) {
       return {
         id: variant.id,
         key: variant.id,
+        compact: true,
         kind: variant.color || variant.size ? "options" : "package",
         name: variant.name || "",
         color: variant.color || "",
@@ -473,6 +475,18 @@ export default function ProductForm({ initialData = null }) {
   };
 
   // ভ্যারিয়েন্ট হেল্পার
+  const generateRows = (rows) => {
+    const additions = rows.map((row) => ({
+      ...row, key: nextVariantKey.current++, compact: true,
+      sku: "", price: form.basePrice, salePrice: form.salePrice ?? "", stock: 0,
+    }));
+    setVariants((current) => [...current, ...additions]);
+  };
+
+  const variantStock = variants.reduce((sum, row) => sum + Number(row.stock || 0), 0);
+  const prices = variants.map((row) => Number(row.price)).filter((price) => price > 0);
+  const fallbackPrice = prices.length ? Math.min(...prices) : "";
+
   const addVariant = () => {
     const key = nextVariantKey.current++;
     setVariants((current) => [
@@ -669,7 +683,7 @@ export default function ProductForm({ initialData = null }) {
       return;
     }
 
-    if (!form.basePrice || Number(form.basePrice) <= 0) {
+    if (!(Number(form.basePrice || fallbackPrice) > 0)) {
       toast.error("সঠিক মূল দাম (Base Price) দিন।");
       return;
     }
@@ -746,11 +760,11 @@ export default function ProductForm({ initialData = null }) {
     formData.append("slug", makeSlug(form.slug));
     formData.append("categoryId", form.categoryId);
     formData.append("shortDesc", form.shortDesc.trim());
-    formData.append("basePrice", String(Number(form.basePrice)));
+    formData.append("basePrice", String(Number(form.basePrice || fallbackPrice)));
     if (form.salePrice !== "" && form.salePrice !== null) {
       formData.append("salePrice", String(Number(form.salePrice)));
     }
-    formData.append("stock", String(Number(form.stock) || 0));
+    formData.append("stock", String(variants.length ? variantStock : Number(form.stock) || 0));
     formData.append("lowStockThreshold", String(Number(form.lowStockThreshold) || 5));
     formData.append("allowPreorder", String(form.allowPreorder));
     formData.append("isFeatured", String(form.isFeatured));
@@ -986,12 +1000,13 @@ export default function ProductForm({ initialData = null }) {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">
-              রেগুলার দাম (৳) *
+              {t("রেগুলার দাম (৳)", "Regular price (৳)")} {variants.length ? "" : "*"}
             </label>
             <input
               type="number"
               min="1"
-              required
+              required={!variants.length}
+              placeholder={String(fallbackPrice)}
               value={form.basePrice}
               onChange={(e) => setForm({ ...form, basePrice: e.target.value })}
               className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm"
@@ -1019,7 +1034,8 @@ export default function ProductForm({ initialData = null }) {
             <input
               type="number"
               min="0"
-              value={form.stock}
+              readOnly={variants.length > 0}
+              value={variants.length ? variantStock : form.stock}
               onChange={(e) => setForm({ ...form, stock: e.target.value })}
               className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm"
             />
@@ -1100,8 +1116,8 @@ export default function ProductForm({ initialData = null }) {
             </h2>
             <p className="text-xs text-gray-500">
               {t(
-                "প্রতিটি কম্বিনেশনের দাম ও স্টক দিন। একসঙ্গে একাধিক রং বা সাইজ লিখতে কমা ব্যবহার করুন।",
-                "Set a price and stock for each combination. Use commas to enter multiple colors or sizes at once."
+                "টেমপ্লেট দিয়ে একসঙ্গে তৈরি করুন অথবা একটি করে যোগ করুন। নতুন সারিতে মূল দাম কপি হবে, স্টক শুরু হবে ০ থেকে।",
+                "Use a template or add one at a time. Generated rows copy the base prices and start with zero stock."
               )}
             </p>
           </div>
@@ -1125,6 +1141,8 @@ export default function ProductForm({ initialData = null }) {
             </button>
           </div>
         </div>
+
+        <VariantBuilder variants={variants} onGenerate={generateRows} />
 
         {existingImages.length > 0 && [...new Map(variants
           .filter((v) => v.kind === "options" && v.color.trim() && !v.color.includes(","))
@@ -1153,6 +1171,13 @@ export default function ProductForm({ initialData = null }) {
                 className="space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-2.5"
               >
                 <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+                  {v.compact ? (
+                    <button type="button" onClick={() => updateVariant(idx, "compact", false)}
+                      className="min-h-10 text-left text-sm font-bold text-slate-800 wrap-anywhere hover:text-orange-700">
+                      {v.kind === "package" ? v.name : [v.color, formatVariantSize(v.size, v.measurement)].filter(Boolean).join(" / ")}
+                      <span className="block text-xs font-medium text-orange-700">{t("এডিট / SKU", "Edit / SKU")}</span>
+                    </button>
+                  ) : (
                   <label className="block min-w-0 text-xs font-semibold text-gray-700">
                     {t("ভ্যারিয়েন্টের ধরন", "Variant type")}
                     <select
@@ -1164,15 +1189,16 @@ export default function ProductForm({ initialData = null }) {
                       <option value="package">{t("প্যাকেজ / অন্য ধরন", "Package / other")}</option>
                     </select>
                   </label>
+                  )}
                   <button
                     type="button"
                     onClick={() => removeVariant(idx)}
                     aria-label={t("ভ্যারিয়েন্ট মুছুন", "Remove variant")}
-                    className="col-start-2 row-start-1 justify-self-end rounded-lg p-2 text-red-500 hover:bg-red-50 sm:col-start-5 sm:row-[1/span_2] sm:mt-5 sm:self-start"
+                    className="col-start-2 row-start-1 justify-self-end rounded-lg p-2 text-red-500 hover:bg-red-50 sm:col-start-5 sm:mt-5 sm:self-start"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
-                  {v.kind === "options" && (
+                  {!v.compact && v.kind === "options" && (
                     <label className="block min-w-0 text-xs font-semibold text-gray-700">
                       {t("সাইজের একক", "Size unit")}
                       <select
@@ -1201,7 +1227,7 @@ export default function ProductForm({ initialData = null }) {
                     { field: "price", label: t("দাম (৳)", "Price (৳)"), min: 1, required: true },
                     { field: "salePrice", label: t("অফার দাম (৳)", "Sale price (৳)"), min: 0 },
                     { field: "stock", label: t("স্টক", "Stock"), min: 0, required: true },
-                  ].map(({ field, label, placeholder, min, required }) => (
+                  ].filter(({ field }) => !v.compact || ["price", "salePrice", "stock"].includes(field)).map(({ field, label, placeholder, min, required }) => (
                     <label key={field} className="block min-w-0 text-xs font-semibold text-gray-700">
                       {label}
                       <input
