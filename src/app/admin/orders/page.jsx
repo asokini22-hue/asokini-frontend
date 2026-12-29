@@ -271,7 +271,9 @@ function AdminOrdersContent() {
     onSuccess: ({ data: updated }) => {
       refreshOrder(updated);
       toast.success(updated.trackingCode
-        ? "Steadfast #" + updated.orderNumber + " · " + updated.trackingCode
+        ? "Steadfast #" + updated.orderNumber +
+          (updated.courierConsignmentId ? " · CN " + updated.courierConsignmentId : "") +
+          " · " + updated.trackingCode
         : t("বুকিং লক সরানো হয়েছে।", "Booking unlocked."));
     },
     onError: (err) => {
@@ -367,6 +369,11 @@ function AdminOrdersContent() {
                 <strong>{t("অ্যাডমিন নোট", "Admin note")}</strong> · {order.adminNote}
               </p>
             )}
+            {order.courierConsignmentId && (
+              <p className="select-all rounded-lg bg-purple-50 px-3 py-2 font-bold text-purple-800">
+                CN · {order.courierConsignmentId}
+              </p>
+            )}
             {(order.courierName || order.trackingCode) && (
               <p className="text-purple-700 font-medium pt-1">
                 {t("কুরিয়ার:", "Courier:")} {order.courierName || "—"} | {t("ট্র্যাকিং:", "Tracking:")}{" "}
@@ -458,7 +465,6 @@ function AdminOrdersContent() {
         )}
         {order.courierBooking === "BOOKED" && (
           <div className="rounded-xl bg-purple-50 p-3 text-xs text-purple-900">
-            {order.courierConsignmentId && <p className="font-bold">Consignment ID · {order.courierConsignmentId}</p>}
             {t("অর্ডারের স্ট্যাটাস বদলালে Steadfast বুকিং বাতিল হবে না।", "Changing order status here does not cancel the Steadfast booking.")}
           </div>
         )}
@@ -696,7 +702,18 @@ function AdminOrdersContent() {
                   onClick={() => setSelectedId(row.id)}
                   className={columns + " grid w-full border-t border-slate-100 py-2 text-left text-xs font-semibold transition-colors hover:bg-orange-50 " +
                     (active ? "bg-orange-50 shadow-[inset_3px_0_#f97316]" : "")}>
-                  <span className="break-all font-bold">#{row.orderNumber}</span>
+                  <span className="break-all font-bold">
+                    #{row.orderNumber}
+                    {row.courierConsignmentId ? (
+                      <span className="mt-1 block text-xs tabular-nums text-purple-700">
+                        CN · {row.courierConsignmentId}
+                      </span>
+                    ) : (row.courierBooking === "BOOKED" || row.courierName?.trim().toLowerCase() === "steadfast") && (
+                      <span className="mt-1 block text-xs font-medium text-slate-500">
+                        {t("CN সংরক্ষিত নেই", "CN not saved")}
+                      </span>
+                    )}
+                  </span>
                   <span className="min-w-0">
                     <span className="block truncate">{row.customerName}</span>
                     <span className="block text-[11px] font-normal text-slate-500">{row.phone.replace(/(.*)....(..)$/, "$1****$2")}</span>
