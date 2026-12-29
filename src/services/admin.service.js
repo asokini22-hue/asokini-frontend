@@ -62,3 +62,10 @@ export const deleteAdminPage = (id) => apiClient.delete(`/admin/pages/${id}`);
 
 // গ্লোবাল সাইট, পপআপ ও Meta Pixel সেটিংস
 export const updateAdminSettings = (data) => apiClient.put("/admin/settings", data);
+
+export const checkSteadfast = () =>
+  apiClient.get("/admin/orders/steadfast/check", uncachedGetConfig);
+export const bookSteadfast = (id, expectedTotal) =>
+  apiClient.post(`/admin/orders/${id}/steadfast`, { expectedTotal });
+export const resolveSteadfast = (id, details) =>
+  apiClient.post(`/admin/orders/${id}/steadfast/resolve`, details);

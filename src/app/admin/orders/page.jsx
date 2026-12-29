@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import {
   getAdminOrders,
+  bookSteadfast, checkSteadfast, resolveSteadfast,
   confirmAdminOrder,
   updateAdminOrderDeliveryCharge,
   updateAdminOrderStatus,
@@ -103,7 +104,7 @@ function AdminOrdersContent() {
   const { data: settingsRes } = useSettings();
   const settings = settingsRes?.data || null;
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, dataUpdatedAt, isLoading, isError } = useQuery({
     queryKey: ["admin-orders", "list", activeStatus, searchFilter, todayOnly],
     queryFn: () =>
       getAdminOrders({
@@ -255,11 +256,38 @@ function AdminOrdersContent() {
     });
   };
 
-  const isBusy = confirmMutation.isPending || statusMutation.isPending || deliveryChargeMutation.isPending;
+  const configured = data?.meta?.steadfastConfigured;
+  const check = useMutation({
+    mutationFn: () => checkSteadfast(),
+    retry: false,
+    onSuccess: () => toast.success(t("Steadfast সংযোগ সফল", "Steadfast connected")),
+    onError: (err) => toast.error(err.message),
+  });
+  const courier = useMutation({
+    retry: false,
+    mutationFn: ({ order, recovery }) => recovery
+      ? resolveSteadfast(order.id, { ...recovery, invoice: order.orderNumber, checked: true })
+      : bookSteadfast(order.id, order.total),
+    onSuccess: ({ data: updated }) => {
+      refreshOrder(updated);
+      toast.success(updated.trackingCode
+        ? "Steadfast #" + updated.orderNumber + " · " + updated.trackingCode
+        : t("বুকিং লক সরানো হয়েছে।", "Booking unlocked."));
+    },
+    onError: (err) => {
+      invalidateOrders();
+      toast.error(err.message);
+    },
+  });
+
+  const isBusy = courier.isPending || confirmMutation.isPending || statusMutation.isPending || deliveryChargeMutation.isPending;
 
   function renderOrderDetails(order) {
     const badge = STATUS_BADGE[order.status] || STATUS_BADGE.PENDING;
-    const nextStatuses = ALLOWED_NEXT[order.status] || [];
+    const review = ["SENDING", "REVIEW"].includes(order.courierBooking);
+    const nextStatuses = review ? [] : ALLOWED_NEXT[order.status] || [];
+    const canBook = ["CONFIRMED", "PACKAGING"].includes(order.status) &&
+      !order.courierBooking && !order.trackingCode && !order.courierName;
     const freeDelivery = Number(order.deliveryCharge) === 0;
 
     return (
@@ -392,6 +420,49 @@ function AdminOrdersContent() {
           </div>
         </div>
 
+        {canBook && configured && (
+          <button type="button" disabled={isBusy} onClick={() => courier.mutate({ order })}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-purple-700 px-3 py-3 text-sm font-bold text-white hover:bg-purple-800 disabled:opacity-60">
+            {courier.isPending && courier.variables?.order.id === order.id
+              ? <Loader2 size={17} className="animate-spin" /> : <Truck size={17} />}
+            {t("Steadfast-এ বুক করুন", "Book Steadfast")} · COD {formatPrice(order.total, language)}
+          </button>
+        )}
+        {review && (
+          <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            <strong>Steadfast · {order.orderNumber}</strong>
+            <p>{t("বুকিং নিশ্চিত হয়নি। Steadfast প্যানেলে ইনভয়েস মিলিয়ে দেখুন।", "Booking unconfirmed. Check the invoice in the Steadfast dashboard.")}</p>
+            {order.courierBooking === "SENDING" && dataUpdatedAt - Date.parse(order.updatedAt) < 60000 ? (
+              <button type="button" onClick={invalidateOrders} className="font-bold underline">
+                {t("এক মিনিট পর রিফ্রেশ করুন", "Refresh after one minute")}
+              </button>
+            ) : (
+              <>
+                <form className="flex gap-1" onSubmit={(e) => {
+                  e.preventDefault();
+                  const trackingCode = new FormData(e.currentTarget).get("trackingCode").trim();
+                  if (trackingCode) courier.mutate({ order, recovery: { trackingCode } });
+                }}>
+                  <input name="trackingCode" required pattern="[A-Za-z0-9_\-]+" maxLength={100}
+                    placeholder={t("ট্র্যাকিং কোড", "Tracking code")} className="min-w-0 flex-1 rounded-lg border bg-white p-2" />
+                  <button disabled={isBusy} className="rounded-lg bg-slate-900 px-2 text-white">{t("সংযুক্ত করুন", "Link booking")}</button>
+                </form>
+                <button type="button" disabled={isBusy} className="font-semibold underline" onClick={() => {
+                  if (window.confirm(t("Steadfast-এ এই ইনভয়েস নেই নিশ্চিত করেছেন? লক সরানো হবে।", "Verified this invoice is absent in Steadfast? Unlock without sending?"))) {
+                    courier.mutate({ order, recovery: { notBooked: true } });
+                  }
+                }}>{t("বুকিং পাওয়া যায়নি · লক সরান", "No booking found · Unlock")}</button>
+              </>
+            )}
+          </div>
+        )}
+        {order.courierBooking === "BOOKED" && (
+          <div className="rounded-xl bg-purple-50 p-3 text-xs text-purple-900">
+            {order.courierConsignmentId && <p className="font-bold">Consignment ID · {order.courierConsignmentId}</p>}
+            {t("অর্ডারের স্ট্যাটাস বদলালে Steadfast বুকিং বাতিল হবে না।", "Changing order status here does not cancel the Steadfast booking.")}
+          </div>
+        )}
+
         {/* নিচের অ্যাকশন বাটন (বৈধ ট্রানজিশন অনুযায়ী) */}
         {(order.status === "PENDING" || nextStatuses.length > 0) && (
           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-100">
@@ -439,7 +510,7 @@ function AdminOrdersContent() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-xl"
               >
                 <Truck className="w-3.5 h-3.5" />
-                <span>{t("কুরিয়ারে পাঠান", "Mark as shipped")}</span>
+                <span>{t("ম্যানুয়াল শিপিং", "Manual shipping")}</span>
               </button>
             )}
 
@@ -492,6 +563,14 @@ function AdminOrdersContent() {
           <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
             {t("অর্ডার ম্যানেজমেন্ট", "Order management")}
           </h1>
+          {configured ? (
+            <button type="button" disabled={check.isPending} onClick={() => check.mutate()}
+              className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-purple-700 hover:underline">
+              <Truck size={14} /> Steadfast · {check.isPending ? "…" : t("সংযোগ পরীক্ষা", "Test connection")}
+            </button>
+          ) : configured === false && (
+            <p className="mt-1 text-xs text-amber-700">{t("Steadfast চালু করতে সার্ভারে API ও Secret Key সেট করুন।", "Set API and Secret keys on the server to enable Steadfast.")}</p>
+          )}
 
         </div>
 
