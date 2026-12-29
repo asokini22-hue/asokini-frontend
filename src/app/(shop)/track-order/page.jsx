@@ -145,7 +145,7 @@ function TrackingForm({ initialOrderNumber }) {
             type="text"
             value={orderNumber}
             onChange={(e) => setOrderNumber(e.target.value)}
-            placeholder={t("অর্ডার নম্বর (যেমন: AK-261202-A1B2)", "Order number (e.g. AK-261202-A1B2)")}
+            placeholder={t("অর্ডার নম্বর (যেমন: #1001)", "Order number (e.g. #1001)")}
             className="h-11 px-3.5 rounded-xl border border-gray-300 focus:outline-none focus:border-orange-500 text-sm"
           />
           <input
