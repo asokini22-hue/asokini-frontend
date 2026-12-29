@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Menu, Loader2 } from "lucide-react";
 import AdminSidebar from "@/components/layout/AdminSidebar";
+import { OrderAlertProvider, OrderBanner } from "@/components/admin/OrderAlerts";
+import "./admin.css";
 import LanguageToggle from "@/components/shared/LanguageToggle";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { getAdminMe } from "@/services/admin.service";
@@ -47,7 +49,7 @@ export default function AdminLayout({ children }) {
   }
 
   // অথ ভেরিফিকেশন চলাকালীন লোডার
-  if (isLoading || !admin || admin.role !== "ADMIN") {
+  if (isLoading || isError || !admin || admin.role !== "ADMIN") {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 gap-3 text-gray-600">
         <Loader2 className="w-7 h-7 animate-spin text-orange-600" />
@@ -59,7 +61,7 @@ export default function AdminLayout({ children }) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <OrderAlertProvider key={admin.id} adminId={admin.id}>
       <AdminSidebar
         admin={admin}
         mobileOpen={mobileMenuOpen}
@@ -67,7 +69,7 @@ export default function AdminLayout({ children }) {
       />
 
       {/* মূল কন্টেন্ট এরিয়া */}
-      <div className="lg:pl-64 flex flex-col min-h-screen">
+      <div className="lg:pl-64 flex flex-col min-h-screen bg-slate-50">
         {/* মোবাইল টপবার */}
         <header className="lg:hidden sticky top-0 z-20 h-14 bg-white border-b border-gray-200 px-4 flex items-center justify-between">
           <button
@@ -83,9 +85,10 @@ export default function AdminLayout({ children }) {
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+          {pathname !== "/admin/dashboard" && <OrderBanner floating />}
           {children}
         </main>
       </div>
-    </div>
+    </OrderAlertProvider>
   );
 }

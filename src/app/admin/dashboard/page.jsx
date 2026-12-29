@@ -13,15 +13,20 @@ import {
 } from "lucide-react";
 import { getAdminDashboard } from "@/services/admin.service";
 import { formatPrice, toBanglaDigits, getStockBadge } from "@/lib/utils";
+import MetricCard from "@/components/admin/MetricCard";
+import { DesktopAlertToggle, OrderBanner, useOrderAlerts } from "@/components/admin/OrderAlerts";
 import ReportsAnalytics from "@/components/admin/ReportsAnalytics";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 
 export default function AdminDashboardPage() {
   const { t, language } = useLanguage();
+  const { alerts, isError: alertsUnavailable } = useOrderAlerts();
   const { data, isLoading, isError } = useQuery({
     queryKey: ["admin-dashboard"],
     queryFn: getAdminDashboard,
     staleTime: 30 * 1000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
   });
 
   const stats = data?.data || {};
@@ -34,35 +39,38 @@ export default function AdminDashboardPage() {
       label: t("আজকের নতুন অর্ডার", "New orders today"),
       value: language === "en" ? String(stats.todayOrders ?? 0) : toBanglaDigits(stats.todayOrders ?? 0),
       icon: ShoppingBag,
-      color: "bg-blue-50 text-blue-600",
+      tone: "blue",
+      href: "/admin/orders?today=1",
+      badge: alerts.length ? `+${language === "en" ? alerts.length : toBanglaDigits(alerts.length)}` : null,
     },
     {
       label: t("পেন্ডিং অর্ডার", "Pending orders"),
       value: language === "en" ? String(stats.pendingOrders ?? 0) : toBanglaDigits(stats.pendingOrders ?? 0),
       icon: Clock,
-      color: "bg-amber-50 text-amber-600",
+      tone: "amber",
       href: "/admin/orders?status=PENDING",
     },
     {
       label: t("কনফার্মড রেভিনিউ", "Confirmed revenue"),
       value: formatPrice(stats.confirmedRevenue ?? 0, language),
       icon: CheckCircle2,
-      color: "bg-emerald-50 text-emerald-600",
+      tone: "green",
     },
     {
       label: t("ডেলিভারড রেভিনিউ", "Delivered revenue"),
       value: formatPrice(stats.deliveredRevenue ?? 0, language),
       icon: Banknote,
-      color: "bg-orange-50 text-orange-600",
+      tone: "purple",
+      href: "/admin/orders?status=DELIVERED",
     },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* হেডার ও কুইক অ্যাকশন */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-950">
             {t("সেলস ড্যাশবোর্ড", "Sales dashboard")}
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
@@ -70,16 +78,17 @@ export default function AdminDashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <DesktopAlertToggle />
           <Link
             href="/admin/orders"
-            className="px-4 py-2 bg-white border border-gray-300 hover:border-orange-500 text-gray-700 text-xs sm:text-sm font-semibold rounded-xl transition-colors"
+            className="inline-flex items-center h-10 px-4 bg-white shadow-xs border border-gray-200 hover:border-orange-500 text-gray-700 text-xs sm:text-sm font-semibold rounded-xl transition-colors"
           >
             {t("অর্ডার দেখুন", "View orders")}
           </Link>
           <Link
             href="/admin/products/create"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors shadow-xs"
+            className="inline-flex items-center gap-1.5 px-4 h-10 bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors shadow-xs"
           >
             <Plus className="w-4 h-4" />
             <span>{t("নতুন পণ্য", "New product")}</span>
@@ -96,39 +105,18 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* ৪টি মূল অ্যানালিটিক্স কার্ড */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {statCards.map((card) => {
-          const Icon = card.icon;
-          const inner = (
-            <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs hover:border-orange-200 transition-colors">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs sm:text-sm font-medium text-gray-500">
-                  {card.label}
-                </span>
-                <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center ${card.color}`}
-                >
-                  <Icon className="w-5 h-5" />
-                </div>
-              </div>
-              {isLoading ? (
-                <div className="h-7 w-24 bg-gray-200 rounded animate-pulse" />
-              ) : (
-                <p className="text-2xl font-bold text-gray-900">{card.value}</p>
-              )}
-            </div>
-          );
-
-          return card.href ? (
-            <Link key={card.label} href={card.href} className="block">
-              {inner}
-            </Link>
-          ) : (
-            <div key={card.label}>{inner}</div>
-          );
-        })}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {statCards.map((card, index) => (
+          <MetricCard key={card.tone} {...card} index={index} loading={isLoading} />
+        ))}
       </div>
+
+      <OrderBanner />
+      {alertsUnavailable && (
+        <p role="status" className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          {t("নতুন অর্ডার চেক করা যাচ্ছে না। আবার চেষ্টা চলছে।", "Order alerts are temporarily unavailable. Retrying automatically.")}
+        </p>
+      )}
 
       <ReportsAnalytics />
 

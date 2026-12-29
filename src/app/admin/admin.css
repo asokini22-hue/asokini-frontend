@@ -1,0 +1,50 @@
+@media (prefers-reduced-motion: no-preference) {
+  .admin-metric {
+    animation: admin-rise 380ms ease-out var(--delay) backwards;
+  }
+
+  .metric-value, .order-banner {
+    animation: admin-rise 320ms ease-out;
+  }
+
+  .order-bell {
+    transform-origin: 50% 10%;
+    animation: admin-ring 600ms ease-in-out 3;
+  }
+
+  .order-ripple::before, .order-ripple::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 2px solid #3b82f6;
+    border-radius: 50%;
+    animation: admin-ripple 1.6s ease-out 3 both;
+  }
+
+  .order-ripple::after {
+    animation-delay: 400ms;
+  }
+
+  .admin-trend {
+    animation: admin-reveal 850ms ease-out;
+  }
+}
+
+@keyframes admin-rise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@keyframes admin-ring {
+  20%, 60% { transform: rotate(16deg); }
+  40%, 80% { transform: rotate(-16deg); }
+}
+
+@keyframes admin-ripple {
+  from { opacity: 0.45; transform: scale(0.8); }
+  to { opacity: 0; transform: scale(1.7); }
+}
+
+@keyframes admin-reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}

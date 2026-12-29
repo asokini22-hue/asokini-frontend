@@ -95,7 +95,7 @@ function ProductPhoto({ item }) {
   ) : <Package className="size-9 shrink-0 rounded-lg bg-slate-50 p-2 text-slate-400" />;
 }
 
-function AdminOrdersContent() {
+function AdminOrdersContent({ openId }) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -148,7 +148,7 @@ function AdminOrdersContent() {
   const today = dhakaDate.format(new Date());
   const isToday = (order) => dhakaDate.format(new Date(order.createdAt)) === today;
   const orders = todayOnly && !data?.meta?.counts ? rows.filter(isToday) : rows;
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(openId);
   const selected = orders.find((row) => row.id === selectedId);
   const detail = selectedId === null ? orders[0] : selected;
   const columns = "grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-[1.1fr_1.25fr_1.45fr_0.75fr_0.9fr_1.1fr] items-center gap-x-2 gap-y-1 px-3";
@@ -879,6 +879,11 @@ function AdminOrdersContent() {
   );
 }
 
+function OrdersWithSelection() {
+  const openId = useSearchParams().get("open");
+  return <AdminOrdersContent key={openId} openId={openId} />;
+}
+
 export default function AdminOrdersPage() {
   return (
     <Suspense
@@ -886,7 +891,7 @@ export default function AdminOrdersPage() {
         <div className="p-8 text-center text-sm text-gray-500">Loading...</div>
       }
     >
-      <AdminOrdersContent />
+      <OrdersWithSelection />
     </Suspense>
   );
 }

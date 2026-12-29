@@ -48,12 +48,13 @@ export default function AdminSidebar({ admin, mobileOpen, onClose }) {
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-gray-900 text-gray-200 w-64">
+    <div className="flex flex-col h-full bg-linear-to-b from-[#0b1529] to-[#070f20] text-slate-200 w-64">
       {/* ব্র্যান্ড হেডার */}
       <div className="h-16 px-5 flex items-center justify-between border-b border-gray-800 shrink-0">
         <Link href="/admin/dashboard" className="text-lg font-bold text-orange-500">
           asokini <span className="text-xs font-medium text-gray-400">Admin</span>
         </Link>
+        <LanguageToggle className="max-lg:hidden!" />
         <button
           type="button"
           onClick={onClose}
@@ -74,10 +75,11 @@ export default function AdminSidebar({ admin, mobileOpen, onClose }) {
             <Link
               key={item.href}
               href={item.href}
+              aria-current={isActive ? "page" : undefined}
               onClick={onClose}
               className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                 isActive
-                  ? "bg-orange-500 text-white shadow-xs"
+                  ? "bg-linear-to-r from-orange-600 to-orange-500 text-white shadow-md shadow-orange-500/15"
                   : "text-gray-300 hover:bg-gray-800 hover:text-white"
               }`}
             >
@@ -122,9 +124,6 @@ export default function AdminSidebar({ admin, mobileOpen, onClose }) {
     <>
       {/* ডেস্কটপ সাইডবার */}
       <aside className="hidden lg:block fixed left-0 top-0 bottom-0 z-30">
-        <div className="fixed left-[13.25rem] top-4 z-40">
-          <LanguageToggle />
-        </div>
         {sidebarContent}
       </aside>
 

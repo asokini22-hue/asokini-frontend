@@ -12,7 +12,7 @@ export const adminLogout = () => apiClient.post("/auth/logout");
 export const getAdminMe = () => apiClient.get("/auth/me");
 
 // ড্যাশবোর্ড অ্যানালিটিক্স
-export const getAdminDashboard = () => apiClient.get("/admin/dashboard");
+export const getAdminDashboard = () => apiClient.get("/admin/dashboard", uncachedGetConfig);
 
 // প্রোডাক্ট ম্যানেজমেন্ট (Cloudinary ছবি আপলোডের জন্য FormData সাপোর্টসহ)
 export const createAdminProduct = (formData) =>
@@ -28,8 +28,8 @@ export const deleteAdminProduct = (id) =>
   apiClient.delete(`/admin/products/${id}`);
 
 // অর্ডার ম্যানেজমেন্ট ও স্টক ট্রানজেকশন
-export const getAdminOrders = (params = {}) =>
-  apiClient.get("/admin/orders", { params });
+export const getAdminOrders = (params = {}, signal) =>
+  apiClient.get("/admin/orders", { params, signal });
 export const createAdminOrder = (payload) => apiClient.post("/admin/orders", payload);
 export const editAdminOrder = (id, payload) =>
   apiClient.patch(`/admin/orders/${id}/edit`, payload);

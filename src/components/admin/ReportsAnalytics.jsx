@@ -11,6 +11,8 @@ import {
   ShoppingBag,
   TrendingUp,
 } from "lucide-react";
+import MetricCard from "@/components/admin/MetricCard";
+import { useLanguage } from "@/components/shared/LanguageProvider";
 import { getAdminOrders } from "@/services/admin.service";
 import { formatPrice, toBanglaDigits } from "@/lib/utils";
 import { toast } from "sonner";
@@ -68,7 +70,7 @@ function getBucketKey(date, unit) {
   return "";
 }
 
-function makeTrend(orders, startDate, endDate) {
+function makeTrend(orders, startDate, endDate, language) {
   const firstDay = new Date(startDate);
   firstDay.setHours(0, 0, 0, 0);
   const lastDay = new Date(endDate);
@@ -134,7 +136,7 @@ function makeTrend(orders, startDate, endDate) {
 
   return buckets.map((bucket) => ({
     ...bucket,
-    label: bucket.date.toLocaleDateString("bn-BD", {
+    label: bucket.date.toLocaleDateString(language === "en" ? "en-GB" : "bn-BD", {
       ...(unit === "year"
         ? { year: "numeric" }
         : unit === "month"
@@ -145,9 +147,10 @@ function makeTrend(orders, startDate, endDate) {
 }
 
 function TrendChart({ title, data, metric, color, valueLabel }) {
-  const width = 760;
-  const height = 250;
-  const padding = { top: 16, right: 18, bottom: 42, left: 60 };
+  const { t, language } = useLanguage();
+  const width = 600;
+  const height = 220;
+  const padding = { top: 16, right: 36, bottom: 38, left: 78 };
   const chartWidth = width - padding.left - padding.right;
   const chartHeight = height - padding.top - padding.bottom;
   const values = data.map((item) => item[metric]);
@@ -164,7 +167,11 @@ function TrendChart({ title, data, metric, color, valueLabel }) {
     points.length > 0
       ? `${linePath} L ${points[points.length - 1].x} ${padding.top + chartHeight} L ${points[0].x} ${padding.top + chartHeight} Z`
       : "";
-  const labelStep = Math.max(1, Math.ceil(data.length / 6));
+  const intervals = Math.min(5, data.length - 1);
+  const labels = new Set(Array.from({ length: intervals + 1 }, (_, i) =>
+    Math.round(i * (data.length - 1) / (intervals || 1))
+  ));
+  const steps = Math.min(4, maxValue);
 
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-5">
@@ -173,7 +180,7 @@ function TrendChart({ title, data, metric, color, valueLabel }) {
         <span className="text-[11px] text-gray-500">{valueLabel}</span>
       </div>
       {data.length === 0 ? (
-        <p className="py-12 text-center text-sm text-gray-500">এই সময়ের কোনো ডেটা নেই।</p>
+        <p className="py-12 text-center text-sm text-gray-500">{t("এই সময়ের কোনো ডেটা নেই।", "No data for this period.")}</p>
       ) : (
         <div className="w-full overflow-hidden">
           <svg
@@ -182,7 +189,14 @@ function TrendChart({ title, data, metric, color, valueLabel }) {
             role="img"
             aria-label={title}
           >
-            {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
+            <defs>
+              <linearGradient id={`fill-${metric}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={color} stopOpacity="0.25" />
+                <stop offset="100%" stopColor={color} stopOpacity="0.025" />
+              </linearGradient>
+            </defs>
+            {Array.from({ length: steps + 1 }, (_, i) => {
+              const fraction = i / steps;
               const y = padding.top + chartHeight * fraction;
               const value = Math.round(maxValue * (1 - fraction));
               return (
@@ -199,48 +213,48 @@ function TrendChart({ title, data, metric, color, valueLabel }) {
                     x={padding.left - 8}
                     y={y + 4}
                     textAnchor="end"
-                    fontSize="11"
+                    fontSize="14"
                     fill="#6b7280"
                   >
-                    {metric === "revenue"
-                      ? toBanglaDigits(value.toLocaleString("en-IN"))
-                      : toBanglaDigits(value)}
+                    {value.toLocaleString(language === "en" ? "en-IN" : "bn-BD")}
                   </text>
                 </g>
               );
             })}
-            <path d={areaPath} fill={color} fillOpacity="0.1" />
-            <path
-              d={linePath}
-              fill="none"
-              stroke={color}
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            {points.map((point, index) => (
-              <g key={point.item.key}>
-                <circle cx={point.x} cy={point.y} r="4" fill={color}>
-                  <title>
-                    {point.item.label}:{" "}
-                    {metric === "revenue"
-                      ? formatPrice(point.item[metric])
-                      : toBanglaDigits(point.item[metric])}
-                  </title>
-                </circle>
-                {(index % labelStep === 0 || index === points.length - 1) && (
-                  <text
-                    x={point.x}
-                    y={height - 12}
-                    textAnchor="middle"
-                    fontSize="10"
-                    fill="#6b7280"
-                  >
-                    {point.item.label}
-                  </text>
-                )}
-              </g>
-            ))}
+            <g className="admin-trend">
+              <path d={areaPath} fill={`url(#fill-${metric})`} />
+              <path
+                d={linePath}
+                fill="none"
+                stroke={color}
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {points.map((point, index) => (
+                <g key={point.item.key}>
+                  <circle cx={point.x} cy={point.y} r="4" fill={color}>
+                    <title>
+                      {point.item.label}:{" "}
+                      {metric === "revenue"
+                        ? formatPrice(point.item[metric], language)
+                        : t(toBanglaDigits(point.item[metric]), point.item[metric])}
+                    </title>
+                  </circle>
+                  {labels.has(index) && (
+                    <text
+                      x={point.x}
+                      y={height - 12}
+                      textAnchor="middle"
+                      fontSize="14"
+                      fill="#6b7280"
+                    >
+                      {point.item.label}
+                    </text>
+                  )}
+                </g>
+              ))}
+            </g>
           </svg>
         </div>
       )}
@@ -249,7 +263,9 @@ function TrendChart({ title, data, metric, color, valueLabel }) {
 }
 
 export default function ReportsAnalytics() {
+  const { t, language } = useLanguage();
   const now = new Date();
+  const today = dateToInputValue(now);
   const initialStart = new Date(now);
   initialStart.setDate(initialStart.getDate() - 29);
   const [range, setRange] = useState("30");
@@ -260,13 +276,13 @@ export default function ReportsAnalytics() {
     queryKey: ["admin-orders", "", ""],
     queryFn: () => getAdminOrders(),
     staleTime: 15 * 1000,
+    refetchOnWindowFocus: true,
   });
   const orders = Array.isArray(data?.data) ? data.data : EMPTY_ORDERS;
 
   const period = useMemo(() => {
-    const end = range === "custom" ? dateFromInput(customEnd, true) : new Date();
+    const end = dateFromInput(range === "custom" ? customEnd : today, true);
     if (!end) return null;
-    if (range !== "custom") end.setHours(23, 59, 59, 999);
 
     let start;
     if (range === "custom") {
@@ -277,7 +293,7 @@ export default function ReportsAnalytics() {
       start.setDate(start.getDate() - Number(range) + 1);
     }
     return start ? { start, end, isValid: start <= end } : null;
-  }, [range, customStart, customEnd]);
+  }, [range, customStart, customEnd, today]);
 
   const reportOrders = useMemo(() => {
     if (!period?.isValid) return [];
@@ -330,9 +346,9 @@ export default function ReportsAnalytics() {
       topProducts: [...productsById.values()]
         .sort((a, b) => b.revenue - a.revenue)
         .slice(0, 5),
-      trend: period?.isValid ? makeTrend(reportOrders, period.start, period.end) : [],
+      trend: period?.isValid ? makeTrend(reportOrders, period.start, period.end, language) : [],
     };
-  }, [reportOrders, period]);
+  }, [reportOrders, period, language]);
 
   const downloadCsv = () => {
     if (reportOrders.length === 0) return;
@@ -478,32 +494,36 @@ export default function ReportsAnalytics() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
         <div className="flex items-center gap-2">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
             <BarChart3 className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="font-bold text-gray-900">রিপোর্ট ও অ্যানালিটিক্স</h2>
-            <p className="text-xs text-gray-500">অর্ডার, বিক্রি ও পণ্যের পারফরম্যান্স</p>
+            <h2 className="font-bold text-gray-900">{t("রিপোর্ট ও অ্যানালিটিক্স", "Reports & analytics")}</h2>
+            <p className="text-xs text-gray-500">
+              {orders.length === 100
+                ? t("রিপোর্টে শুধু সর্বশেষ ১০০টি অর্ডার বিবেচিত হয়েছে।", "Reports use only the latest 100 orders.")
+                : t("অর্ডার, বিক্রি ও পণ্যের পারফরম্যান্স", "Orders, sales and product performance")}
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 items-center gap-2 max-sm:[&>*]:justify-center sm:flex sm:flex-wrap">
           <label htmlFor="analytics-range" className="sr-only">
-            রিপোর্টের সময়সীমা
+            {t("রিপোর্টের সময়সীমা", "Report period")}
           </label>
           <select
             id="analytics-range"
             value={range}
             onChange={(event) => setRange(event.target.value)}
-            className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700"
+            className="col-span-2 h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700"
           >
-            <option value="7">শেষ ৭ দিন</option>
-            <option value="30">শেষ ৩০ দিন</option>
-            <option value="90">শেষ ৯০ দিন</option>
-            <option value="365">শেষ ১২ মাস</option>
-            <option value="custom">কাস্টম সময়সীমা</option>
+            <option value="7">{t("শেষ ৭ দিন", "Last 7 days")}</option>
+            <option value="30">{t("শেষ ৩০ দিন", "Last 30 days")}</option>
+            <option value="90">{t("শেষ ৯০ দিন", "Last 90 days")}</option>
+            <option value="365">{t("শেষ ১২ মাস", "Last 12 months")}</option>
+            <option value="custom">{t("কাস্টম সময়সীমা", "Custom dates")}</option>
           </select>
           <button
             type="button"
@@ -512,7 +532,7 @@ export default function ReportsAnalytics() {
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-xs font-semibold text-gray-700 transition-colors hover:border-orange-400 hover:text-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" />
-            CSV রিপোর্ট
+            {t("CSV রিপোর্ট", "CSV report")}
           </button>
           <button
             type="button"
@@ -521,14 +541,14 @@ export default function ReportsAnalytics() {
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-xs font-semibold text-gray-700 transition-colors hover:border-orange-400 hover:text-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Printer className="h-3.5 w-3.5" />
-            PDF রিপোর্ট
+            {t("PDF রিপোর্ট", "PDF report")}
           </button>
         </div>
 
         {range === "custom" && (
           <div className="flex w-full flex-wrap items-center gap-2 sm:justify-end">
             <label className="text-xs text-gray-500">
-              থেকে{" "}
+              {t("থেকে", "From")}{" "}
               <input
                 type="date"
                 value={customStart}
@@ -538,7 +558,7 @@ export default function ReportsAnalytics() {
               />
             </label>
             <label className="text-xs text-gray-500">
-              পর্যন্ত{" "}
+              {t("পর্যন্ত", "To")}{" "}
               <input
                 type="date"
                 value={customEnd}
@@ -554,111 +574,98 @@ export default function ReportsAnalytics() {
 
       {isError && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          রিপোর্টের অর্ডার ডেটা লোড করা যায়নি। আবার চেষ্টা করুন।
+          {t("রিপোর্টের অর্ডার ডেটা লোড করা যায়নি। আবার চেষ্টা করুন।", "Could not load the report. Please try again.")}
         </div>
       )}
 
       {!period?.isValid && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-          শুরুর তারিখ শেষ তারিখের পরে হতে পারবে না।
+          {t("শুরুর তারিখ শেষ তারিখের পরে হতে পারবে না।", "Start date cannot be after the end date.")}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           {
-            label: "এই সময়ের মোট অর্ডার",
-            value: toBanglaDigits(totalOrders),
+            label: t("এই সময়ের মোট অর্ডার", "Total orders"),
+            value: t(toBanglaDigits(totalOrders), String(totalOrders)),
             icon: ShoppingBag,
-            style: "bg-blue-50 text-blue-600",
+            tone: "blue",
           },
           {
-            label: "ডেলিভারি সম্পন্ন",
-            value: toBanglaDigits(analytics.deliveredOrders),
+            label: t("ডেলিভারি সম্পন্ন", "Delivered orders"),
+            value: t(toBanglaDigits(analytics.deliveredOrders), String(analytics.deliveredOrders)),
             icon: Package,
-            style: "bg-emerald-50 text-emerald-600",
+            tone: "green",
           },
           {
-            label: "সম্পন্ন বিক্রি",
-            value: formatPrice(analytics.deliveredRevenue),
+            label: t("সম্পন্ন বিক্রি", "Delivered sales"),
+            value: formatPrice(analytics.deliveredRevenue, language),
             icon: TrendingUp,
-            style: "bg-orange-50 text-orange-600",
+            tone: "orange",
           },
           {
-            label: "গড় অর্ডার মূল্য",
-            value: formatPrice(analytics.averageOrderValue),
+            label: t("গড় অর্ডার মূল্য", "Average order value"),
+            value: formatPrice(analytics.averageOrderValue, language),
             icon: BarChart3,
-            style: "bg-purple-50 text-purple-600",
+            tone: "purple",
           },
-        ].map((card) => {
-          const Icon = card.icon;
-          return (
-            <div key={card.label} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-xs">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-gray-500">{card.label}</span>
-                <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${card.style}`}>
-                  <Icon className="h-4 w-4" />
-                </span>
-              </div>
-              {isLoading ? (
-                <div className="h-7 w-24 animate-pulse rounded bg-gray-200" />
-              ) : (
-                <p className="text-xl font-bold text-gray-900">{card.value}</p>
-              )}
-            </div>
-          );
-        })}
+        ].map((card, index) => (
+          <MetricCard key={card.tone} {...card} index={index} loading={isLoading} compact />
+        ))}
       </div>
 
       {isLoading ? (
         <div className="flex items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white p-12 text-sm text-gray-500">
           <Loader2 className="h-4 w-4 animate-spin text-orange-600" />
-          রিপোর্টের ডেটা লোড হচ্ছে...
+          {t("রিপোর্টের ডেটা লোড হচ্ছে...", "Loading report…")}
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <TrendChart
-              title="ডেলিভারি সম্পন্ন বিক্রির ট্রেন্ড"
+              key={`revenue-${range}-${customStart}-${customEnd}`}
+              title={t("ডেলিভারি সম্পন্ন বিক্রির ট্রেন্ড", "Delivered sales trend")}
               data={analytics.trend}
               metric="revenue"
               color="#ea580c"
-              valueLabel="৳ (শুধু ডেলিভারড অর্ডার)"
+              valueLabel={t("৳ (শুধু ডেলিভারড অর্ডার)", "৳ · Delivered only")}
             />
             <TrendChart
-              title="অর্ডার সংখ্যার ট্রেন্ড"
+              key={`orders-${range}-${customStart}-${customEnd}`}
+              title={t("অর্ডার সংখ্যার ট্রেন্ড", "Order volume")}
               data={analytics.trend}
               metric="orders"
               color="#2563eb"
-              valueLabel="টি অর্ডার"
+              valueLabel={t("টি অর্ডার", "Orders")}
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-5">
               <h3 className="mb-4 text-sm font-bold text-gray-900 sm:text-base">
-                অর্ডার স্ট্যাটাস রিপোর্ট
+                {t("অর্ডার স্ট্যাটাস রিপোর্ট", "Orders by status")}
               </h3>
               <div className="space-y-3">
                 {analytics.statusCounts.map((status) => (
                   <div key={status.key} className="grid grid-cols-[90px_1fr_34px] items-center gap-2">
-                    <span className="text-xs text-gray-600">{status.label}</span>
+                    <span className="text-xs text-gray-600">{t(status.label, status.key[0] + status.key.slice(1).toLowerCase())}</span>
                     <div className="h-2 overflow-hidden rounded-full bg-gray-100">
                       <div
-                        className={`h-full rounded-full ${status.color}`}
+                        className={`h-full rounded-full motion-safe:transition-[width] motion-safe:duration-500 ${status.color}`}
                         style={{
                           width: `${totalOrders ? (status.count / maxStatusCount) * 100 : 0}%`,
                         }}
                       />
                     </div>
                     <span className="text-right text-xs font-semibold text-gray-800">
-                      {toBanglaDigits(status.count)}
+                      {t(toBanglaDigits(status.count), status.count)}
                     </span>
                   </div>
                 ))}
                 {totalOrders === 0 && (
                   <p className="pt-2 text-center text-xs text-gray-500">
-                    নির্বাচিত সময়ে কোনো অর্ডার নেই।
+                    {t("নির্বাচিত সময়ে কোনো অর্ডার নেই।", "No orders during this period.")}
                   </p>
                 )}
               </div>
@@ -667,21 +674,21 @@ export default function ReportsAnalytics() {
             <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs">
               <div className="border-b border-gray-100 px-4 py-4 sm:px-5">
                 <h3 className="text-sm font-bold text-gray-900 sm:text-base">
-                  শীর্ষ ৫ পণ্য (ডেলিভারি সম্পন্ন)
+                  {t("শীর্ষ ৫ পণ্য (ডেলিভারি সম্পন্ন)", "Top 5 products sold (delivered)")}
                 </h3>
               </div>
               {analytics.topProducts.length === 0 ? (
                 <p className="p-8 text-center text-sm text-gray-500">
-                  নির্বাচিত সময়ে ডেলিভারি সম্পন্ন পণ্যের ডেটা নেই।
+                  {t("নির্বাচিত সময়ে ডেলিভারি সম্পন্ন পণ্যের ডেটা নেই।", "No delivered products during this period.")}
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs sm:text-sm">
                     <thead className="bg-gray-50 text-gray-500">
                       <tr>
-                        <th className="px-4 py-2.5 font-medium">পণ্য</th>
-                        <th className="px-4 py-2.5 text-right font-medium">বিক্রি</th>
-                        <th className="px-4 py-2.5 text-right font-medium">পরিমাণ</th>
+                        <th className="px-4 py-2.5 font-medium">{t("পণ্য", "Product")}</th>
+                        <th className="px-4 py-2.5 text-right font-medium">{t("বিক্রি", "Sales")}</th>
+                        <th className="px-4 py-2.5 text-right font-medium">{t("পরিমাণ", "Units")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
@@ -691,10 +698,10 @@ export default function ReportsAnalytics() {
                             {product.name}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-gray-800">
-                            {formatPrice(product.revenue)}
+                            {formatPrice(product.revenue, language)}
                           </td>
                           <td className="px-4 py-3 text-right text-gray-600">
-                            {toBanglaDigits(product.quantity)}
+                            {t(toBanglaDigits(product.quantity), product.quantity)}
                           </td>
                         </tr>
                       ))}
