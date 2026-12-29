@@ -67,6 +67,26 @@ const ALLOWED_NEXT = {
   RETURNED: [],
 };
 
+const courierLabels = {
+  in_review: "যাচাই চলছে", pending: "অপেক্ষমাণ", assigned: "অ্যাসাইন করা হয়েছে",
+  rider_assigned: "রাইডার অ্যাসাইন হয়েছে", in_transit: "পথে", out_for_delivery: "ডেলিভারির পথে",
+  delivered: "ডেলিভারি সম্পন্ন", delivered_approval_pending: "ডেলিভারি অনুমোদনের অপেক্ষায়",
+  cancelled: "বাতিল", cancelled_approval_pending: "বাতিলের অনুমোদন বাকি",
+  partial_delivered: "আংশিক ডেলিভারি", partial_delivered_approval_pending: "আংশিক ডেলিভারির অনুমোদন বাকি",
+  hold: "স্থগিত", returned: "ফেরত", unknown: "স্ট্যাটাস অজানা",
+};
+
+function orderBadge(order) {
+  const state = order.courierStatus;
+  if (!state || order.status !== "SHIPPED") return STATUS_BADGE[order.status] || STATUS_BADGE.PENDING;
+  const englishLabel = state.replaceAll("_", " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+  let className = "bg-sky-100 text-sky-800";
+  if (state === "delivered") className = "bg-emerald-100 text-emerald-800";
+  else if (["cancelled", "returned"].includes(state)) className = "bg-red-100 text-red-800";
+  else if (["in_review", "hold", "unknown"].includes(state) || state.endsWith("pending")) className = "bg-amber-100 text-amber-900";
+  return { label: Object.hasOwn(courierLabels, state) ? courierLabels[state] : englishLabel, englishLabel, className };
+}
+
 function ProductPhoto({ item }) {
   const url = item?.product?.images?.[0]?.url;
   return url ? (
@@ -131,7 +151,7 @@ function AdminOrdersContent() {
   const [selectedId, setSelectedId] = useState(null);
   const selected = orders.find((row) => row.id === selectedId);
   const detail = selectedId === null ? orders[0] : selected;
-  const columns = "grid-cols-[1fr_auto] sm:grid-cols-[1fr_1.35fr_1.6fr_0.9fr_1fr] items-center gap-x-2 gap-y-1 px-3";
+  const columns = "grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-[1.1fr_1.25fr_1.45fr_0.75fr_0.9fr_1.1fr] items-center gap-x-2 gap-y-1 px-3";
   const sample = activeStatus ? unfiltered?.data : data?.data;
   const counts = data?.meta?.counts;
   const visibleSample = !counts && todayOnly ? sample?.filter(isToday) : sample;
@@ -285,7 +305,7 @@ function AdminOrdersContent() {
   const isBusy = courier.isPending || confirmMutation.isPending || statusMutation.isPending || deliveryChargeMutation.isPending;
 
   function renderOrderDetails(order) {
-    const badge = STATUS_BADGE[order.status] || STATUS_BADGE.PENDING;
+    const badge = orderBadge(order);
     const review = ["SENDING", "REVIEW"].includes(order.courierBooking);
     const nextStatuses = review ? [] : ALLOWED_NEXT[order.status] || [];
     const canBook = ["CONFIRMED", "PACKAGING"].includes(order.status) &&
@@ -367,6 +387,11 @@ function AdminOrdersContent() {
             {order.adminNote && (
               <p className="whitespace-pre-wrap break-words rounded-lg bg-violet-50 px-3 py-2 text-violet-900">
                 <strong>{t("অ্যাডমিন নোট", "Admin note")}</strong> · {order.adminNote}
+              </p>
+            )}
+            {order.courierCheckedAt && (
+              <p className="text-xs text-slate-500">
+                {t("Steadfast সর্বশেষ যাচাই", "Steadfast last checked")} · {new Date(order.courierCheckedAt).toLocaleString(language === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka" })}
               </p>
             )}
             {order.courierConsignmentId && (
@@ -600,7 +625,7 @@ function AdminOrdersContent() {
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder={t("অর্ডার নম্বর, ফোন বা নাম...", "Order number, phone, or name...")}
+                placeholder={t("অর্ডার, CN, ফোন বা নাম...", "Order, CN, phone or name...")}
                 className="w-full h-10 pl-3 pr-9 rounded-xl border border-gray-300 bg-white text-sm focus:outline-none focus:border-orange-500"
               />
               <Search className="w-4 h-4 text-gray-400 absolute right-3 top-3" />
@@ -691,29 +716,19 @@ function AdminOrdersContent() {
               <span>{t("ক্রেতা", "Customer")}</span>
               <span>{t("পণ্য", "Product")}</span>
               <span>{t("মোট", "Total")}</span>
+              <span>CN</span>
               <span>{t("স্ট্যাটাস", "Status")}</span>
             </div>
             {orders.map((row) => {
               const first = row.items?.[0];
-              const badge = STATUS_BADGE[row.status] || STATUS_BADGE.PENDING;
+              const badge = orderBadge(row);
               const active = detail?.id === row.id;
               return (
                 <button key={row.id} type="button" aria-pressed={active}
                   onClick={() => setSelectedId(row.id)}
                   className={columns + " grid w-full border-t border-slate-100 py-2 text-left text-xs font-semibold transition-colors hover:bg-orange-50 " +
                     (active ? "bg-orange-50 shadow-[inset_3px_0_#f97316]" : "")}>
-                  <span className="break-all font-bold">
-                    #{row.orderNumber}
-                    {row.courierConsignmentId ? (
-                      <span className="mt-1 block text-xs tabular-nums text-purple-700">
-                        CN · {row.courierConsignmentId}
-                      </span>
-                    ) : (row.courierBooking === "BOOKED" || row.courierName?.trim().toLowerCase() === "steadfast") && (
-                      <span className="mt-1 block text-xs font-medium text-slate-500">
-                        {t("CN সংরক্ষিত নেই", "CN not saved")}
-                      </span>
-                    )}
-                  </span>
+                  <span className="break-all font-bold">#{row.orderNumber}</span>
                   <span className="min-w-0">
                     <span className="block truncate">{row.customerName}</span>
                     <span className="block text-[11px] font-normal text-slate-500">{row.phone.replace(/(.*)....(..)$/, "$1****$2")}</span>
@@ -728,7 +743,10 @@ function AdminOrdersContent() {
                     </span>
                   </span>
                   <span>{formatPrice(row.total, language)}</span>
-                  <span className={"w-fit rounded-full px-2 py-1 text-[11px] " + badge.className}>
+                  <span className="min-w-0 break-all font-bold tabular-nums text-purple-700">
+                    <span className="sm:hidden">CN · </span>{row.courierConsignmentId || "—"}
+                  </span>
+                  <span className={"w-fit max-w-full wrap-anywhere rounded-xl px-2 py-1 text-[11px] " + badge.className}>
                     {t(badge.label, badge.englishLabel)}
                   </span>
                 </button>
