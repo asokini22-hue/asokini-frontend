@@ -5,6 +5,14 @@ import { buildVariantRows, formatVariantSize } from "./src/lib/productVariants.j
 const colors = { type: "color", values: ["Green", "Pink", "Black", "green"] };
 const capacity = { type: "ml", values: ["350", "৫০০ মিলি", "500 ml"] };
 
+test("individual weight rows and generated weights share one saved value", () => {
+  assert.equal(formatVariantSize("250", "weight"), "250 g");
+  assert.equal(formatVariantSize("1 kg", "weight"), "1 kg");
+  assert.equal(formatVariantSize("", "weight"), null);
+  const saved = { kind: "options", color: "", size: "250", measurement: "weight" };
+  assert.deepEqual(buildVariantRows([{ type: "weight", values: ["250 g"] }], [saved]), []);
+});
+
 test("three colors and two capacities produce six distinct rows", () => {
   const rows = buildVariantRows([colors, capacity], []);
   assert.equal(rows.length, 6);

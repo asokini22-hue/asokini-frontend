@@ -48,14 +48,6 @@ const TiptapEditor = dynamic(() => import("./TiptapEditor"), {
 const variantCombinationKey = (color, size) =>
   JSON.stringify([variantOptionKey("color", color), variantOptionKey("size", size)]);
 
-function splitVariantValues(input) {
-  const values = new Map();
-  for (const value of input.split(",").map((part) => part.trim()).filter(Boolean)) {
-    if (!values.has(value.toLowerCase())) values.set(value.toLowerCase(), value);
-  }
-  return values.size ? [...values.values()] : [""];
-}
-
 // আপনার চাওয়া হুবহু সিরিয়ালে বাটন তালিকা
 const BLOCK_BUTTONS = [
   { key: "TRUST_BAR", type: "TRUST_BAR", label: "Trust Bar" },
@@ -387,12 +379,11 @@ export default function ProductForm({ initialData = null }) {
       return {
         id: variant.id,
         key: variant.id,
-        compact: true,
         kind: variant.color || variant.size ? "options" : "package",
         name: variant.name || "",
         color: variant.color || "",
         size: size.value,
-        measurement: size.type,
+        measurement: /[0-9০-৯]\s*(kg|g|gm|গ্রাম|কেজি)$/i.test(size.value) ? "weight" : size.type,
         sku: variant.sku || "",
         price: variant.price ?? "",
         salePrice: variant.salePrice ?? "",
@@ -475,25 +466,12 @@ export default function ProductForm({ initialData = null }) {
   };
 
   // ভ্যারিয়েন্ট হেল্পার
-  const generateRows = (rows) => {
-    const additions = rows.map((row) => ({
-      ...row, key: nextVariantKey.current++, compact: true,
-      sku: "", price: form.basePrice, salePrice: form.salePrice ?? "", stock: 0,
-    }));
-    setVariants((current) => [...current, ...additions]);
-  };
-
   const variantStock = variants.reduce((sum, row) => sum + Number(row.stock || 0), 0);
-  const prices = variants.map((row) => Number(row.price)).filter((price) => price > 0);
-  const fallbackPrice = prices.length ? Math.min(...prices) : "";
-
-  const addVariant = () => {
-    const key = nextVariantKey.current++;
-    setVariants((current) => [
-      ...current,
-      { key, kind: "options", name: "", color: "", size: "", measurement: "custom", sku: "", price: "", salePrice: "", stock: 0 },
-    ]);
-  };
+  const primary = variants.filter((row) => Number(row.price) > 0)
+    .sort((a, b) => Number(b.stock > 0) - Number(a.stock > 0) ||
+      Number(a.salePrice === "" ? a.price : a.salePrice) - Number(b.salePrice === "" ? b.price : b.salePrice))[0];
+  const regularPrice = variants.length ? primary?.price ?? "" : form.basePrice;
+  const offerPrice = variants.length ? primary?.salePrice ?? "" : form.salePrice;
 
   const addAirPumpVariants = () => {
     const regularPrice = Math.max(Number(form.basePrice) || 0, 1850);
@@ -510,56 +488,6 @@ export default function ProductForm({ initialData = null }) {
       sku: "",
       price: regularPrice,
     })));
-  };
-
-  const updateVariant = (idx, field, value) =>
-    setVariants((current) => current.map((v, i) => (i === idx ? { ...v, [field]: value } : v)));
-
-  const removeVariant = (idx) =>
-    setVariants((current) => current.filter((_, i) => i !== idx));
-
-  const generateVariantCombinations = (idx) => {
-    const variant = variants[idx];
-    const colors = splitVariantValues(variant.color);
-    const sizes = splitVariantValues(variant.size);
-    const sizesByKey = new Map();
-    for (const size of sizes) {
-      const formatted = formatVariantSize(size, variant.measurement);
-      if (formatted === null) {
-        toast.error(t("সাইজের জন্য শূন্যের চেয়ে বড় সংখ্যা লিখুন।", "Enter positive numbers for the measurements."));
-        return;
-      }
-      sizesByKey.set(variantOptionKey("size", formatted), size);
-    }
-    const combinations = colors.flatMap((color) => [...sizesByKey.values()].map((size) => ({ color, size })));
-    const keyFor = ({ color, size, measurement = variant.measurement }) =>
-      variantCombinationKey(color, formatVariantSize(size, measurement));
-    const existing = new Set(
-      variants
-        .filter((row, index) => index !== idx && row.kind === "options")
-        .map(keyFor)
-    );
-    const [first, ...rest] = combinations;
-    if (existing.has(keyFor(first))) {
-      toast.error(t("প্রথম রং ও সাইজের কম্বিনেশনটি আগে থেকেই আছে।", "The first color and size combination already exists."));
-      return;
-    }
-    const generated = rest
-      .filter((combination) => !existing.has(keyFor(combination)))
-      .map((combination) => ({
-        ...variant,
-        ...combination,
-        id: undefined,
-        key: nextVariantKey.current++,
-        sku: "",
-        stock: 0,
-      }));
-    setVariants([
-      ...variants.slice(0, idx),
-      { ...variant, ...first },
-      ...generated,
-      ...variants.slice(idx + 1),
-    ]);
   };
 
   // ল্যান্ডিং সেকশন হেল্পার
@@ -673,6 +601,14 @@ export default function ProductForm({ initialData = null }) {
   const handleSubmit = (e) => {
     e.preventDefault();
 
+    const pending = [...e.currentTarget.querySelectorAll("[data-bulk-price]")].find((field) => field.value !== "");
+    if (pending) {
+      pending.closest("details").open = true;
+      pending.focus();
+      toast.error(t("সব সারির পরিবর্তন প্রয়োগ করুন অথবা বাতিল করুন।", "Apply or discard the bulk changes before saving."));
+      return;
+    }
+
     if (uploadingProductImages > 0 || uploadingBlockKey !== null) {
       toast.error("ছবি আপলোড শেষ হলে প্রোডাক্ট সেভ করুন।");
       return;
@@ -683,7 +619,7 @@ export default function ProductForm({ initialData = null }) {
       return;
     }
 
-    if (!(Number(form.basePrice || fallbackPrice) > 0)) {
+    if (!variants.length && !(Number(regularPrice) > 0)) {
       toast.error("সঠিক মূল দাম (Base Price) দিন।");
       return;
     }
@@ -698,10 +634,10 @@ export default function ProductForm({ initialData = null }) {
     for (const [idx, variant] of variants.entries()) {
       const isPackage = variant.kind === "package";
       const color = isPackage ? "" : variant.color.trim();
-      if (!isPackage && (color.includes(",") || variant.size.includes(","))) {
+      if (!isPackage && (/[,，]/.test(color + variant.size))) {
         toast.error(t(
-          "ভ্যারিয়েন্ট সেভ করার আগে ‘কম্বিনেশন বানান’ চাপুন।",
-          "Select ‘Generate combinations’ before saving variants with comma-separated options."
+          "একাধিক রং বা সাইজ সেভ করতে আগে সারি তৈরি করুন।",
+          "Generate the rows for comma-separated colors or sizes before saving."
         ));
         return;
       }
@@ -725,7 +661,14 @@ export default function ProductForm({ initialData = null }) {
         return;
       }
 
-      if (!isPackage) {
+      if (isPackage) {
+        const key = "package:" + name.toLowerCase();
+        if (combinations.has(key)) {
+          toast.error(t("একই প্যাকেজের নাম দুবার দেওয়া যাবে না।", "Package names must be unique."));
+          return;
+        }
+        combinations.add(key);
+      } else {
         const combination = variantCombinationKey(color, size);
         if (combinations.has(combination)) {
           toast.error(t("একই রং ও সাইজ একবারই যোগ করুন।", "Add each color and size combination only once."));
@@ -760,10 +703,8 @@ export default function ProductForm({ initialData = null }) {
     formData.append("slug", makeSlug(form.slug));
     formData.append("categoryId", form.categoryId);
     formData.append("shortDesc", form.shortDesc.trim());
-    formData.append("basePrice", String(Number(form.basePrice || fallbackPrice)));
-    if (form.salePrice !== "" && form.salePrice !== null) {
-      formData.append("salePrice", String(Number(form.salePrice)));
-    }
+    formData.append("basePrice", String(Number(regularPrice)));
+    formData.append("salePrice", String(offerPrice ?? ""));
     formData.append("stock", String(variants.length ? variantStock : Number(form.stock) || 0));
     formData.append("lowStockThreshold", String(Number(form.lowStockThreshold) || 5));
     formData.append("allowPreorder", String(form.allowPreorder));
@@ -994,8 +935,11 @@ export default function ProductForm({ initialData = null }) {
       {/* ২. দাম, স্টক ও ছবি */}
       <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-5">
         <h2 className="font-bold text-gray-900 text-sm sm:text-base pb-2 border-b border-gray-100">
-          ২. দাম, স্টক ও ছবি
+          {t("২. দাম, স্টক ও ছবি", "2. Pricing, stock and images")}
         </h2>
+        {variants.length > 0 && (
+          <p className="text-sm text-slate-600">{t("নিচে ভ্যারিয়েন্টের দাম ও স্টক পরিবর্তন করুন। এখানে স্টকে থাকা সবচেয়ে কম দামের ভ্যারিয়েন্ট এবং মোট স্টক দেখানো হচ্ছে।", "Edit prices and stock in section 3. These fields show the lowest-priced available variant and total stock.")}</p>
+        )}
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
@@ -1006,8 +950,8 @@ export default function ProductForm({ initialData = null }) {
               type="number"
               min="1"
               required={!variants.length}
-              placeholder={String(fallbackPrice)}
-              value={form.basePrice}
+              readOnly={variants.length > 0}
+              value={regularPrice}
               onChange={(e) => setForm({ ...form, basePrice: e.target.value })}
               className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm"
             />
@@ -1015,12 +959,14 @@ export default function ProductForm({ initialData = null }) {
 
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">
-              ডিসকাউন্ট দাম (৳)
+              {t("অফার দাম (৳)", "Offer price (৳)")}
             </label>
             <input
               type="number"
               min="0"
-              value={form.salePrice}
+              readOnly={variants.length > 0}
+              max={regularPrice || undefined}
+              value={offerPrice}
               onChange={(e) => setForm({ ...form, salePrice: e.target.value })}
               placeholder="ঐচ্ছিক"
               className="w-full h-10 px-3 rounded-xl border border-gray-300 text-sm"
@@ -1029,7 +975,7 @@ export default function ProductForm({ initialData = null }) {
 
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">
-              স্টক পরিমাণ
+              {t("স্টক পরিমাণ", "Stock")}
             </label>
             <input
               type="number"
@@ -1116,8 +1062,8 @@ export default function ProductForm({ initialData = null }) {
             </h2>
             <p className="text-xs text-gray-500">
               {t(
-                "টেমপ্লেট দিয়ে একসঙ্গে তৈরি করুন অথবা একটি করে যোগ করুন। নতুন সারিতে মূল দাম কপি হবে, স্টক শুরু হবে ০ থেকে।",
-                "Use a template or add one at a time. Generated rows copy the base prices and start with zero stock."
+                "ধরন বেছে নিয়ে সরাসরি নাম, দাম ও স্টক দিন। একাধিক রং বা সাইজের জন্য কমা ব্যবহার করুন।",
+                "Choose a type to add a row. Enter prices and stock directly. Separate multiple colors or sizes with commas."
               )}
             </p>
           </div>
@@ -1131,18 +1077,11 @@ export default function ProductForm({ initialData = null }) {
                 {t("ডিজিটাল ও অ্যানালগ যোগ", "Add Digital and Analog")}
               </button>
             )}
-            <button
-              type="button"
-              onClick={addVariant}
-              className="inline-flex items-center gap-1 px-3 py-1.5 bg-gray-900 hover:bg-orange-600 text-white text-xs font-semibold rounded-lg cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{t("ভ্যারিয়েন্ট যোগ", "Add variant")}</span>
-            </button>
           </div>
         </div>
 
-        <VariantBuilder variants={variants} onGenerate={generateRows} />
+        <VariantBuilder variants={variants} setVariants={setVariants} stock={variantStock}
+          nextKey={() => nextVariantKey.current++} defaults={form} />
 
         {existingImages.length > 0 && [...new Map(variants
           .filter((v) => v.kind === "options" && v.color.trim() && !v.color.includes(","))
@@ -1163,106 +1102,6 @@ export default function ProductForm({ initialData = null }) {
             ))}
           </fieldset>
         ))}
-        {variants.length > 0 && (
-          <div className="space-y-2">
-            {variants.map((v, idx) => (
-              <div
-                key={v.key}
-                className="space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-2.5"
-              >
-                <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
-                  {v.compact ? (
-                    <button type="button" onClick={() => updateVariant(idx, "compact", false)}
-                      className="min-h-10 text-left text-sm font-bold text-slate-800 wrap-anywhere hover:text-orange-700">
-                      {v.kind === "package" ? v.name : [v.color, formatVariantSize(v.size, v.measurement)].filter(Boolean).join(" / ")}
-                      <span className="block text-xs font-medium text-orange-700">{t("এডিট / SKU", "Edit / SKU")}</span>
-                    </button>
-                  ) : (
-                  <label className="block min-w-0 text-xs font-semibold text-gray-700">
-                    {t("ভ্যারিয়েন্টের ধরন", "Variant type")}
-                    <select
-                      value={v.kind}
-                      onChange={(e) => updateVariant(idx, "kind", e.target.value)}
-                      className="mt-1 block h-8 w-full rounded-lg border border-gray-300 bg-white px-2 font-normal focus:border-orange-500 focus:outline-none"
-                    >
-                      <option value="options">{t("রং / সাইজ", "Color / size")}</option>
-                      <option value="package">{t("প্যাকেজ / অন্য ধরন", "Package / other")}</option>
-                    </select>
-                  </label>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => removeVariant(idx)}
-                    aria-label={t("ভ্যারিয়েন্ট মুছুন", "Remove variant")}
-                    className="col-start-2 row-start-1 justify-self-end rounded-lg p-2 text-red-500 hover:bg-red-50 sm:col-start-5 sm:mt-5 sm:self-start"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                  {!v.compact && v.kind === "options" && (
-                    <label className="block min-w-0 text-xs font-semibold text-gray-700">
-                      {t("সাইজের একক", "Size unit")}
-                      <select
-                        value={v.measurement}
-                        onChange={(e) => updateVariant(idx, "measurement", e.target.value)}
-                        className="mt-1 block h-8 w-full rounded-lg border border-gray-300 bg-white px-2 font-normal focus:border-orange-500 focus:outline-none"
-                      >
-                        <option value="custom">{t("সাধারণ (M, L, XL)", "Custom (M, L, XL)")}</option>
-                        <option value="ml">{t("ধারণক্ষমতা (mL)", "Capacity (mL)")}</option>
-                        <option value="in">{t("মাপ (ইঞ্চি)", "Dimensions (inches)")}</option>
-                      </select>
-                    </label>
-                  )}
-                  {[
-                    ...(v.kind === "options"
-                      ? [
-                          { field: "color", label: t("রং", "Color"), placeholder: t("লাল, সবুজ", "Red, Green") },
-                          v.measurement === "ml"
-                            ? { field: "size", label: t("ধারণক্ষমতা (mL)", "Capacity (mL)"), placeholder: "250, 300" }
-                            : v.measurement === "in"
-                              ? { field: "size", label: t("মাপ (ইঞ্চি)", "Size (inches)"), placeholder: "8, 10, 12.5" }
-                              : { field: "size", label: t("সাইজ", "Size"), placeholder: "M, L, XL" },
-                        ]
-                      : [{ field: "name", label: t("নাম", "Name"), placeholder: t("যেমন ২ পিস", "e.g. 2 pieces"), required: true }]),
-                    { field: "sku", label: "SKU" },
-                    { field: "price", label: t("দাম (৳)", "Price (৳)"), min: 1, required: true },
-                    { field: "salePrice", label: t("অফার দাম (৳)", "Sale price (৳)"), min: 0 },
-                    { field: "stock", label: t("স্টক", "Stock"), min: 0, required: true },
-                  ].filter(({ field }) => !v.compact || ["price", "salePrice", "stock"].includes(field)).map(({ field, label, placeholder, min, required }) => (
-                    <label key={field} className="block min-w-0 text-xs font-semibold text-gray-700">
-                      {label}
-                      <input
-                        type={min === undefined ? "text" : "number"}
-                        min={min}
-                        required={required}
-                        placeholder={placeholder}
-                        value={v[field]}
-                        onChange={(e) => updateVariant(idx, field, e.target.value)}
-                        className="mt-1 block h-8 w-full rounded-lg border border-gray-300 bg-white px-2 font-normal focus:border-orange-500 focus:outline-none"
-                      />
-                    </label>
-                  ))}
-                </div>
-                {v.kind === "options" && (v.color.includes(",") || v.size.includes(",")) && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => generateVariantCombinations(idx)}
-                      className="rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-800 hover:bg-orange-100"
-                    >
-                      {t("কম্বিনেশন বানান", "Generate combinations")}
-                    </button>
-                    <p className="text-xs text-gray-600">
-                      {t(
-                        "প্রতিটি রং ও সাইজের জোড়া আলাদা সারি হবে। নতুন সারির স্টক শুরুতে ০ থাকবে।",
-                        "Each color and size pairing gets its own row. New rows start with zero stock."
-                      )}
-                    </p>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
       </section>
 
       {/* ৪. ইন্টিগ্রেটেড ল্যান্ডিং পেজ বিল্ডার (আপগ্রেডেড lp.asokini.com ফ্লো) */}

@@ -16,6 +16,11 @@ export function readVariantSize(size = "") {
 }
 
 export function formatVariantSize(value, type) {
+  if (type === "weight") {
+    const text = value.trim();
+    if (!text) return null;
+    return /^[0-9০-৯]+(\.[0-9০-৯]+)?$/.test(text) ? text + " g" : text;
+  }
   if (type === "custom") return value.trim();
   const parsed = readVariantSize(value);
   if (parsed.type !== "custom" && parsed.type !== type) return null;
