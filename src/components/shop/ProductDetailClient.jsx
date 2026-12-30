@@ -379,6 +379,30 @@ export default function ProductDetailClient({
     ? (approvedReviews.reduce((sum, review) => sum + Number(review.rating), 0) / reviewCount).toFixed(1)
     : null;
   const reviewsId = "product-reviews";
+  const hasDescription = Boolean(product.shortDesc?.trim());
+  const deliveryInfo = (
+    <div className="order-last space-y-3 text-sm text-gray-700">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-[13px]">
+        <div className="flex items-center gap-2">
+          <Truck className="w-4 h-4 text-orange-600 shrink-0" />
+          {hasFreeDelivery(product) ? (
+            <span className="font-semibold text-emerald-700">{t("ফ্রি ডেলিভারি", "Free delivery")}</span>
+          ) : (
+            <span>
+              {t("ঢাকায়", "Dhaka")} {formatPrice(settings?.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka, language)},{" "}
+              {t("ঢাকার বাইরে", "outside Dhaka")}{" "}
+              {formatPrice(settings?.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside, language)}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{t("পণ্য দেখে টাকা দিন", "Check your order before paying")}</span>
+        </div>
+      </div>
+      <DeliveryEstimate />
+    </div>
+  );
 
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-8">
@@ -400,9 +424,9 @@ export default function ProductDetailClient({
           <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-gray-400" />
           <span aria-current="page" className="min-w-0 flex-1 truncate font-semibold text-gray-800">{product.name}</span>
         </nav>
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-8">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] lg:gap-8">
           {/* বাম পাশে ইমেজ গ্যালারি */}
-          <div className="lg:col-span-6 space-y-3">
+          <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
             <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-gray-100 bg-gray-50">
               <Image
                 src={optimizeCloudinaryUrl(selectedImage, 900)}
@@ -427,14 +451,14 @@ export default function ProductDetailClient({
             </div>
 
             {images.length > 1 && (
-              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              <div className="flex max-w-full items-center gap-2 overflow-x-auto pb-1">
                 {images.map((img, idx) => (
                   <button
                     key={img.id || idx}
                     type="button"
                     onClick={() => setImageIndex(idx)}
                     aria-pressed={selectedImageIndex === idx}
-                    className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden border-2 shrink-0 transition-all ${
+                    className={`relative aspect-square w-[min(5rem,calc((100%_-_2rem)/5))] shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${
                       selectedImageIndex === idx
                         ? "border-orange-500"
                         : "border-gray-200 opacity-75 hover:opacity-100"
@@ -451,16 +475,19 @@ export default function ProductDetailClient({
                 ))}
               </div>
             )}
+            {hasDescription
+              ? <ProductHighlights description={product.shortDesc} underGallery />
+              : deliveryInfo}
           </div>
 
           {/* ডান পাশে প্রোডাক্ট ডিটেইলস ও বাটন */}
-          <div className="min-w-0 space-y-4 lg:col-span-6">
-            <h1 className="text-2xl font-extrabold leading-tight text-gray-950 sm:text-3xl">
+          <div className="contents lg:sticky lg:top-24 lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
+            <h1 className="order-first wrap-anywhere text-xl font-extrabold leading-tight text-gray-950 sm:text-3xl">
               {product.name}
             </h1>
 
             {(canLinkReviews || product.brand) && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-700">
+              <div className="order-first flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-700">
                 {canLinkReviews && (
                   <a href={`#${reviewsId}`} className="inline-flex items-center gap-1.5 font-semibold hover:text-orange-700">
                     <Star aria-hidden="true" className={`size-4 text-amber-600 ${reviewCount ? "fill-amber-400" : ""}`} />
@@ -474,41 +501,39 @@ export default function ProductDetailClient({
               </div>
             )}
 
-            <ProductHighlights description={product.shortDesc} />
-
-            <div className="space-y-3 rounded-2xl border border-orange-100 bg-orange-50/45 p-3 sm:p-4">
+            <div className="order-first space-y-3 border-t border-slate-200 pt-3 lg:pt-5">
               {banner}
               <div className="flex flex-wrap items-center justify-between gap-2" aria-live="polite">
-                {!banner && <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <span className="text-3xl font-extrabold text-orange-700 sm:text-4xl">
+                {!banner && <div className="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
+                  <span className="text-3xl font-extrabold text-orange-600 sm:text-4xl">
                     {formatPrice(effectivePrice, language)}
                   </span>
-                {savings > 0 && (
-                    <del className="text-sm text-gray-500 sm:text-base">{formatPrice(basePrice, language)}</del>
-                  )}
-                  <span className="text-xs text-gray-600">{t("প্রতি পিস", "per item")}</span>
+                  {savings > 0 ? (
+                    <>
+                      <del className="font-medium text-gray-500 sm:text-lg">{formatPrice(basePrice, language)}</del>
+                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-orange-100 px-2 py-1 text-xs font-bold text-orange-800 sm:px-2.5 sm:text-sm">
+                        <Tag aria-hidden="true" className="size-4" />
+                        {t("সাশ্রয়", "Save")} {formatPrice(savings, language)}
+                      </span>
+                    </>
+                  ) : <span className="text-xs text-gray-600">{t("প্রতি পিস", "per item")}</span>}
                 </div>}
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${stockBadge.className}`}>
                   {t(stockBadge.label, stockLabelEn)}
                 </span>
               </div>
+            </div>
 
-              {!banner && savings > 0 && (
-                <p className="flex items-center gap-1.5 text-sm font-semibold text-orange-800">
-                  <Tag aria-hidden="true" className="size-4 shrink-0" />
-                  {t("প্রতি পিসে সাশ্রয়", "Save per item")} {formatPrice(savings, language)}
-                </p>
-              )}
-
+            <div className="min-w-0 space-y-4 lg:space-y-5">
               {variantPicker}
-              <div className="border-t border-orange-100 pt-2">{quantityControls}</div>
+              {quantityControls}
 
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={cannotOrder}
                   onClick={handleOrderNow}
-                  className={`${purchaseActionClasses} flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-[#c94706] bg-linear-to-br from-[#c94706] to-[#a33508] px-2 py-2 text-center text-sm font-bold outline-[#a33508] sm:gap-2 sm:text-base`}
+                  className={`${purchaseActionClasses} flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-[#c94706] bg-linear-to-br from-[#d84b00] to-[#ad3500] px-2 py-2 text-center text-sm font-bold outline-[#a33508] sm:min-h-14 sm:gap-2 sm:text-lg`}
                 >
                   <Zap aria-hidden="true" className="size-4 shrink-0 motion-safe:group-enabled:animate-[product-action-pop_520ms_ease-out]" />
                   <span>
@@ -522,7 +547,7 @@ export default function ProductDetailClient({
                   type="button"
                   disabled={cannotOrder}
                   onClick={handleAddToCart}
-                  className={`${purchaseActionClasses} flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-[#587420] bg-linear-to-br from-[#587420] to-[#3e510b] px-2 py-2 text-center text-sm font-bold outline-[#3e510b] sm:gap-2 sm:text-base`}
+                  className={`${purchaseActionClasses} flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-[#487515] bg-linear-to-br from-[#4c7a12] to-[#315b0a] px-2 py-2 text-center text-sm font-bold outline-[#3e510b] sm:min-h-14 sm:gap-2 sm:text-lg`}
                 >
                   <ShoppingCart aria-hidden="true" className="size-4 shrink-0 motion-safe:group-enabled:animate-[product-action-pop_520ms_ease-out_130ms]" />
                   <span>{t("কার্টে যোগ করুন", "Add to cart")}</span>
@@ -539,27 +564,7 @@ export default function ProductDetailClient({
               <span className="font-bold tabular-nums">{formatDigits(hotline)}</span>
             </a>
 
-            <div className="space-y-2 text-xs text-gray-700">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-gray-50 px-3 py-2.5">
-                <div className="flex items-center gap-2">
-                  <Truck className="w-4 h-4 text-orange-600 shrink-0" />
-                  {hasFreeDelivery(product) ? (
-                    <span className="font-semibold text-emerald-700">{t("ফ্রি ডেলিভারি", "Free delivery")}</span>
-                  ) : (
-                    <span>
-                      {t("ঢাকায়", "Dhaka")} {formatPrice(settings?.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka, language)},{" "}
-                      {t("ঢাকার বাইরে", "outside Dhaka")}{" "}
-                      {formatPrice(settings?.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside, language)}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>{t("পণ্য দেখে টাকা দিন", "Check your order before paying")}</span>
-                </div>
-              </div>
-              <DeliveryEstimate />
-            </div>
+            {hasDescription && deliveryInfo}
           </div>
         </div>
       </div>

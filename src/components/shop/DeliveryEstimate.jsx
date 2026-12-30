@@ -53,12 +53,12 @@ export default function DeliveryEstimate() {
 
   return (
     <div
-      className="flex items-start gap-2 rounded-xl border border-orange-100 bg-orange-50/60 p-3 text-xs text-gray-700"
+      className="flex items-start gap-2.5 rounded-xl border border-orange-100 bg-orange-50/60 p-3 text-sm leading-relaxed text-gray-700 sm:p-4"
       aria-live="polite"
     >
-      <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />
+      <CalendarDays className="mt-0.5 size-5 shrink-0 text-orange-600" />
       <div className="min-w-0">
-        <p className="mb-1 font-semibold text-gray-800">
+        <p className="mb-1 font-bold text-gray-900 sm:text-base">
           {t("আজ অর্ডার করলে সম্ভাব্য ডেলিভারি", "Estimated delivery if you order today")}
         </p>
         <p>
