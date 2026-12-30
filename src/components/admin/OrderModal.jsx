@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { createAdminOrder, editAdminOrder, getAdminProduct } from "@/services/admin.service";
 import { manualOrderSources } from "@/lib/orderSources";
+import { BD_DISTRICTS } from "@/lib/districts";
 import { hasFreeDelivery } from "@/lib/productDelivery";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { formatDeliveryCharge, formatPrice } from "@/lib/utils";
@@ -35,7 +36,8 @@ export default function OrderModal({ order = newOrder, settings, onClose, onSave
   const [picking, setPicking] = useState(false);
   const [rows, setRows] = useState(order.items);
   const [discount, setDiscount] = useState(order.discount ?? 0);
-  const [district, setDistrict] = useState("ঢাকা");
+  const [deliveryZone, setDeliveryZone] = useState(order.deliveryZone ?? "DHAKA");
+  const [district, setDistrict] = useState(order.district ?? "ঢাকা");
   const [waiveDelivery, setWaiveDelivery] = useState(false);
   const [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -89,7 +91,7 @@ export default function OrderModal({ order = newOrder, settings, onClose, onSave
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.row.quantity, 0);
   const invalidDiscount = !Number.isInteger(Number(discount)) || discount < 0 || discount > subtotal;
   const freeByProduct = lines.length > 0 && lines.every(({ product }) => hasFreeDelivery(product));
-  const zoneCharge = district === "ঢাকা" ? settings?.deliveryChargeDhaka : settings?.deliveryChargeOutside;
+  const zoneCharge = deliveryZone === "DHAKA" ? settings?.deliveryChargeDhaka : settings?.deliveryChargeOutside;
   const deliveryCharge = creating ? (waiveDelivery || freeByProduct ? 0 : zoneCharge) : order.deliveryCharge;
   const ready = lines.length > 0 && lines.every((line) => line.valid) && !invalidDiscount
     && Number.isFinite(deliveryCharge) && !queries.some((query) => query.isFetching);
@@ -141,6 +143,10 @@ export default function OrderModal({ order = newOrder, settings, onClose, onSave
     const fields = new FormData(event.currentTarget);
     const name = fields.get("name").trim();
     const address = fields.get("address").trim();
+    const area = fields.get("area").trim();
+    if (!district || ((creating || order.area) && !area)) {
+      return setError(t("জেলা নির্বাচন করে থানা বা উপজেলা লিখুন।", "Select the district and enter the thana or upazila."));
+    }
     const phone = fields.get("phone").replace(/[০-৯]/g, (digit) => "০১২৩৪৫৬৭৮৯".indexOf(digit))
       .replace(/[\s+-]/g, "").replace(/^88/, "");
     if (name.length < 2 || address.length < 5) {
@@ -153,7 +159,7 @@ export default function OrderModal({ order = newOrder, settings, onClose, onSave
       ...(creating
         ? { orderSource: fields.get("orderSource"), freeDelivery: waiveDelivery }
         : { updatedAt: order.updatedAt }),
-      customer: { name, phone, address, ...(creating ? { district } : {}) },
+      customer: { name, phone, address, district, area, note: fields.get("note").trim(), ...(creating ? { deliveryZone } : {}) },
       items: rows.map(({ productId, variantId, quantity }) => ({ productId, variantId, quantity: Number(quantity) })),
       discount: Number(discount),
       adminNote: fields.get("adminNote").trim(),
@@ -209,19 +215,42 @@ export default function OrderModal({ order = newOrder, settings, onClose, onSave
                   <input name="phone" type="tel" defaultValue={order.phone} onChange={markChanged}
                     required maxLength={22} className={input} />
                 </label>
-                <label className="block">{t("ঠিকানা", "Address")}
+                {creating ? (
+                  <label className="block">{t("ডেলিভারি এলাকা", "Delivery zone")}
+                    <select className={input} value={deliveryZone}
+                      onChange={(e) => {
+                        markChanged();
+                        setDeliveryZone(e.target.value);
+                        setDistrict(e.target.value === "DHAKA" ? "ঢাকা" : "");
+                      }}>
+                      <option value="DHAKA">{t("ঢাকার ভেতরে", "Inside Dhaka")}</option>
+                      <option value="OUTSIDE_DHAKA">{t("ঢাকার বাইরে", "Outside Dhaka")}</option>
+                    </select>
+                  </label>
+                ) : <p className="font-medium text-slate-500">{t("ঠিকানা বদলালে ডেলিভারি চার্জ বদলাবে না।", "Editing the address keeps the existing delivery charge.")}</p>}
+                <label className="block">{t("জেলা", "District")}
+                  <select className={input} value={district} required onChange={(e) => {
+                    markChanged();
+                    setDistrict(e.target.value);
+                    if (creating && e.target.value !== "ঢাকা") setDeliveryZone("OUTSIDE_DHAKA");
+                  }}>
+                    <option value="" disabled>{t("জেলা নির্বাচন করুন", "Select district")}</option>
+                    {order.district && !BD_DISTRICTS.includes(order.district) && <option>{order.district}</option>}
+                    {BD_DISTRICTS.map((name) => <option key={name}>{name}</option>)}
+                  </select>
+                </label>
+                <label className="block">{t("থানা / উপজেলা", "Thana / Upazila")}
+                  <input name="area" defaultValue={order.area ?? ""} onChange={markChanged}
+                    required={creating || Boolean(order.area)} maxLength={80} className={input} />
+                </label>
+                <label className="block">{t("বিস্তারিত ঠিকানা", "Street or village address")}
                   <textarea name="address" defaultValue={order.address} onChange={markChanged} rows={2}
                     required minLength={5} maxLength={250} className={input} />
                 </label>
-                {creating ? (
-                  <label className="block">{t("ডেলিভারি এলাকা", "Delivery zone")}
-                    <select className={input} value={district}
-                      onChange={(e) => { markChanged(); setDistrict(e.target.value); }}>
-                      <option value="ঢাকা">{t("ঢাকার ভেতরে", "Inside Dhaka")}</option>
-                      <option value="ঢাকার বাইরে">{t("ঢাকার বাইরে", "Outside Dhaka")}</option>
-                    </select>
-                  </label>
-                ) : <p className="font-medium text-slate-500">{[order.area, order.district].filter(Boolean).join(", ")}</p>}
+                <label className="block">{t("কাস্টমার নোট (কুরিয়ারে যাবে)", "Customer note (sent to courier)")}
+                  <textarea name="note" defaultValue={order.note ?? ""} onChange={markChanged}
+                    rows={2} maxLength={250} className={input} />
+                </label>
               </section>
               <label className="block rounded-xl border border-violet-200 bg-violet-50 p-4">
                 <span className="flex items-center gap-2 font-bold text-violet-900">

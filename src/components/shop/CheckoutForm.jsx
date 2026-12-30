@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Loader2, ShieldCheck, Truck, CheckCircle2 } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
 import { createCodOrder } from "@/services/order.service";
+import { BD_DISTRICTS } from "@/lib/districts";
 import { getProductBySlug } from "@/services/product.service";
 import { hasFreeDelivery } from "@/lib/productDelivery";
 import { trackEcommerce } from "@/lib/analytics";
@@ -33,10 +34,10 @@ const BN_TO_EN_DIGITS = {
   "৯": "9",
 };
 
-// The order API calculates the delivery charge from customer.district.
+// A delivery outside Dhaka city can still be in Dhaka district.
 const DELIVERY_OPTIONS = [
-  { district: "ঢাকা", label: "ঢাকার ভেতরে", englishLabel: "Inside Dhaka" },
-  { district: "ঢাকার বাইরে", label: "ঢাকার বাইরে", englishLabel: "Outside Dhaka" },
+  { zone: "DHAKA", label: "ঢাকার ভেতরে", englishLabel: "Inside Dhaka" },
+  { zone: "OUTSIDE_DHAKA", label: "ঢাকার বাইরে", englishLabel: "Outside Dhaka" },
 ];
 
 const normalizeBdPhone = (val) =>
@@ -62,9 +63,11 @@ const createCheckoutSchema = (t) =>
           t("সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)", "Enter a valid 11-digit mobile number (e.g. 017XXXXXXXX)")
         )
     ),
-    district: z.enum(DELIVERY_OPTIONS.map(({ district }) => district), {
+    deliveryZone: z.enum(DELIVERY_OPTIONS.map(({ zone }) => zone), {
       error: t("ডেলিভারি এলাকা নির্বাচন করুন", "Select a delivery area"),
     }),
+    district: z.enum(BD_DISTRICTS, { error: t("জেলা নির্বাচন করুন", "Select a district") }),
+    area: z.string().trim().min(1, t("থানা বা উপজেলা লিখুন", "Enter your thana or upazila")).max(80),
     address: z
       .string()
       .trim()
@@ -109,6 +112,7 @@ export default function CheckoutForm({
 
   const {
     register,
+    setValue,
     handleSubmit,
     control,
     formState: { errors },
@@ -117,17 +121,19 @@ export default function CheckoutForm({
     defaultValues: {
       name: "",
       phone: "",
+      deliveryZone: "DHAKA",
       district: "ঢাকা",
+      area: "",
       address: "",
       note: "",
       website: "",
     },
   });
 
-  const selectedDistrict = useWatch({ control, name: "district" });
+  const insideDhaka = useWatch({ control, name: "deliveryZone" }) === "DHAKA";
   const dhakaCharge = Number(settings?.deliveryChargeDhaka ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeDhaka);
   const outsideCharge = Number(settings?.deliveryChargeOutside ?? DEFAULT_DELIVERY_CHARGES.deliveryChargeOutside);
-  const standardDeliveryCharge = selectedDistrict === "ঢাকা" ? dhakaCharge : outsideCharge;
+  const standardDeliveryCharge = insideDhaka ? dhakaCharge : outsideCharge;
   const deliveryCharge = freeDelivery ? 0 : standardDeliveryCharge;
 
   const subtotal = orderItems.reduce(
@@ -163,8 +169,9 @@ export default function CheckoutForm({
           name: formData.name,
           phone: formData.phone, // ইতিমধ্যেই normalizeBdPhone দিয়ে ক্লিন করা
           address: formData.address,
+          deliveryZone: formData.deliveryZone,
           district: formData.district,
-          area: "",
+          area: formData.area,
           note: formData.note || "",
         },
         items: orderItems.map((item) => ({
@@ -369,12 +376,17 @@ export default function CheckoutForm({
             {t("ডেলিভারি এলাকা", "Delivery area")}
           </legend>
           <div className="grid grid-cols-2 gap-2">
-            {DELIVERY_OPTIONS.map(({ district, label, englishLabel }) => (
-              <label key={district} className="relative flex cursor-pointer">
+            {DELIVERY_OPTIONS.map(({ zone, label, englishLabel }) => (
+              <label key={zone} className="relative flex cursor-pointer">
                 <input
                   type="radio"
-                  value={district}
-                  {...register("district")}
+                  value={zone}
+                  {...register("deliveryZone", {
+                    onChange: (event) => {
+                      const inside = event.target.value === "DHAKA";
+                      setValue("district", inside ? "ঢাকা" : "", { shouldValidate: inside });
+                    },
+                  })}
                   className="peer sr-only"
                 />
                 <span className="flex min-h-11 w-full items-center justify-center rounded-xl border border-gray-300 px-2 py-2 text-center text-sm font-semibold text-gray-700 peer-checked:border-orange-500 peer-checked:bg-orange-50 peer-checked:text-orange-800 peer-focus-visible:ring-2 peer-focus-visible:ring-orange-500 peer-focus-visible:ring-offset-2">
@@ -383,19 +395,48 @@ export default function CheckoutForm({
               </label>
             ))}
           </div>
-          {errors.district && (
-            <p className="mt-1 text-xs text-red-600">{errors.district.message}</p>
+          {errors.deliveryZone && (
+            <p className="mt-1 text-xs text-red-600">{errors.deliveryZone.message}</p>
           )}
         </fieldset>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="min-w-0 text-sm font-semibold text-gray-700">
+            {t("জেলা", "District")} <span className="text-red-500">*</span>
+            <select
+              {...register("district", {
+                onChange: (event) => {
+                  if (event.target.value !== "ঢাকা") setValue("deliveryZone", "OUTSIDE_DHAKA");
+                },
+              })}
+              className="mt-1 h-11 w-full rounded-xl border border-gray-300 bg-white px-2 font-normal focus:border-orange-500 focus:outline-none"
+            >
+              <option value="" disabled>{t("জেলা নির্বাচন করুন", "Select district")}</option>
+              {BD_DISTRICTS.map((district) => <option key={district}>{district}</option>)}
+            </select>
+            {errors.district && <span className="text-xs font-normal text-red-600">{errors.district.message}</span>}
+          </label>
+          <label className="min-w-0 text-sm font-semibold text-gray-700">
+            {t("থানা / উপজেলা", "Thana / Upazila")} <span className="text-red-500">*</span>
+            <input
+              {...register("area")}
+              maxLength={80}
+              placeholder={t("থানা বা উপজেলা", "Thana or upazila")}
+              className="mt-1 h-11 w-full rounded-xl border border-gray-300 px-3 font-normal focus:border-orange-500 focus:outline-none"
+            />
+            {errors.area && <span className="text-xs font-normal text-red-600">{errors.area.message}</span>}
+          </label>
+        </div>
 
         {/* বিস্তারিত ঠিকানা */}
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-1">
-            {t("সম্পূর্ণ ঠিকানা", "Full address")} <span className="text-red-500">*</span>
+            {t("বিস্তারিত ঠিকানা", "Street or village address")} <span className="text-red-500">*</span>
           </label>
           <textarea
             rows={2}
-            placeholder={t("বাসা/রোড, গ্রাম/মহল্লা, থানা ও জেলা লিখুন", "Enter house or road, village or neighborhood, subdistrict, and district")}
+            maxLength={250}
+            placeholder={t("বাসা, রোড, গ্রাম/মহল্লা ও পরিচিত স্থান লিখুন", "House, road, village or neighborhood, nearby landmark")}
             {...register("address")}
             className="w-full p-3.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500 resize-none"
           />
@@ -409,12 +450,13 @@ export default function CheckoutForm({
         {/* নোট */}
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-1">
-            {t("অতিরিক্ত নোট", "Additional note")}{" "}
+            {t("ডেলিভারি নির্দেশনা", "Delivery instructions")}{" "}
             <span className="text-xs text-gray-400">{t("(ঐচ্ছিক)", "(optional)")}</span>
           </label>
           <input
             type="text"
-            placeholder={t("ডেলিভারি নিয়ে বিশেষ কোনো নির্দেশনা থাকলে লিখুন", "Add any special delivery instructions")}
+            maxLength={250}
+            placeholder={t("কুরিয়ারের জন্য নির্দেশনা লিখুন", "Add instructions for the courier")}
             {...register("note")}
             className="w-full h-11 px-3.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500"
           />
@@ -498,7 +540,7 @@ export default function CheckoutForm({
           <div className="flex justify-between text-gray-600">
             <span>
               {t("ডেলিভারি চার্জ", "Delivery charge")} (
-              {selectedDistrict === "ঢাকা"
+              {insideDhaka
                 ? t("ঢাকার ভেতরে", "Inside Dhaka")
                 : t("ঢাকার বাইরে", "Outside Dhaka")})
             </span>
