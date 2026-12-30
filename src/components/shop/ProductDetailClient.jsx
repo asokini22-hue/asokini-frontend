@@ -146,6 +146,7 @@ export default function ProductDetailClient({
     </fieldset>
   ) : (
     <ProductVariantPicker
+      glass={product.slug === "double-layer-tea-infuser-bottle"}
       variants={variants}
       selected={selectedVariant}
       onSelect={(id) => {

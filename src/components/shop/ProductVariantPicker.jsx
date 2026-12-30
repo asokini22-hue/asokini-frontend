@@ -1,8 +1,10 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { readVariantSize, variantOptionKey } from "@/lib/productVariants";
 import { formatPrice, toBanglaDigits } from "@/lib/utils";
+import "./bottle-options.css";
 
 const colorSwatches = {
   red: { name: "Red", className: "bg-red-500" },
@@ -16,29 +18,37 @@ const colorSwatches = {
   black: { name: "Black", className: "bg-gray-950" },
 };
 
-function VariantButton({ active, swatch, outOfStock, onClick, children }) {
+function VariantButton({ active, swatch, outOfStock, onClick, children, glass, color, price }) {
   return (
     <button
       type="button"
       aria-pressed={active}
       title={outOfStock || undefined}
       onClick={onClick}
-      className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${
+      data-color={glass ? color : undefined}
+      className={glass ? "bottle-choice" : `inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${
         active
           ? "border-orange-500 bg-orange-50 text-orange-700"
           : "border-gray-300 bg-white text-gray-700 hover:border-orange-400"
       }`}
     >
-      {swatch && (
-        <span aria-hidden="true" className={`size-3 shrink-0 rounded-full border border-black/10 ${swatch}`} />
+      {swatch && <span aria-hidden="true" className={glass ? `bottle-swatch ${swatch}` : `size-3 shrink-0 rounded-full border border-black/10 ${swatch}`} />}
+      {glass && (
+        <span aria-hidden="true" className="bottle-indicator">
+          {active && <Check size={13} strokeWidth={3.5} />}
+        </span>
       )}
-      <span className={outOfStock ? "line-through" : undefined}>{children}</span>
+      <span className={outOfStock ? "line-through" : undefined}>
+        {children}
+        {!glass && price && <span className="ml-1.5 inline-block font-bold">{price}</span>}
+      </span>
+      {glass && price && <span className="bottle-price">{price}</span>}
       {outOfStock && <span className="sr-only">{outOfStock}</span>}
     </button>
   );
 }
 
-export default function ProductVariantPicker({ variants, selected, onSelect, allowPreorder }) {
+export default function ProductVariantPicker({ variants, selected, onSelect, allowPreorder, glass = false }) {
   const { t, language } = useLanguage();
   const options = variants.filter((variant) => variant.color || variant.size);
   const packages = variants.filter((variant) => !variant.color && !variant.size);
@@ -59,7 +69,7 @@ export default function ProductVariantPicker({ variants, selected, onSelect, all
   if (!variants.length) return null;
 
   return (
-    <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
+    <div className={`space-y-3 rounded-xl border border-slate-200 bg-white p-3 ${glass ? "bottle-glass" : ""}`}>
       {selected && (
         <div aria-live="polite" className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 text-sm font-bold">
           <span className="wrap-anywhere text-slate-800">{selected.name}</span>
@@ -80,9 +90,9 @@ export default function ProductVariantPicker({ variants, selected, onSelect, all
         const otherField = field === "color" ? "size" : "color";
 
         return (
-          <fieldset key={field}>
-            <legend className="mb-1 text-xs font-semibold text-gray-800">{label}</legend>
-            <div className="flex flex-wrap gap-1.5">
+          <fieldset key={field} className="min-w-0">
+            <legend className={glass ? "mb-1.5 text-sm font-bold text-slate-900" : "mb-1 text-xs font-semibold text-gray-800"}>{label}</legend>
+            <div className={glass ? (field === "color" ? "bottle-colors" : "bottle-sizes") : "flex flex-wrap gap-1.5"}>
               {[...values].map(([value, name]) => {
                 const candidates = options.filter((variant) => variantOptionKey(field, variant[field]) === value);
                 const otherValue = variantOptionKey(otherField, selectedOptions?.[otherField]);
@@ -99,14 +109,14 @@ export default function ProductVariantPicker({ variants, selected, onSelect, all
                   <VariantButton
                     key={value}
                     active={active}
+                    glass={glass}
+                    color={field === "color" ? value : undefined}
+                    price={field === "size" || !sizes.length ? priceLabel(variant) : null}
                     swatch={swatch?.className}
                     outOfStock={isAvailable(variant) ? null : outOfStockLabel}
                     onClick={() => onSelect(variant.id)}
                   >
                     {field === "size" && name ? formatSizeLabel(name, language, t) : swatch?.name || name || defaultLabel}
-                    {(field === "size" || !sizes.length) && (
-                      <span className="ml-1.5 inline-block font-bold">{priceLabel(variant)}</span>
-                    )}
                   </VariantButton>
                 );
               })}
