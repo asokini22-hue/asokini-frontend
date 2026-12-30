@@ -3,13 +3,19 @@
 import { useMemo } from "react";
 import { CalendarDays } from "lucide-react";
 import { useLanguage } from "@/components/shared/LanguageProvider";
+import { toBanglaDigits } from "@/lib/utils";
+
+// Node and browsers ship different Bengali month spellings in their locale data.
+const months = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
+  "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
 
 function addDays(date, days) {
   return new Date(date.getTime() + days * 24 * 60 * 60 * 1000);
 }
 
 function formatDate(date, language) {
-  return date.toLocaleDateString(language === "en" ? "en-GB" : "bn-BD", {
+  if (language === "bn") return toBanglaDigits(date.getUTCDate()) + " " + months[date.getUTCMonth()];
+  return date.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
     timeZone: "UTC",

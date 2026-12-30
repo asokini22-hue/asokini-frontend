@@ -15,8 +15,10 @@ import {
   optimizeCloudinaryUrl,
 } from "@/lib/utils";
 import { useLanguage } from "@/components/shared/LanguageProvider";
+import { useCampaignProduct } from "@/hooks/useCampaign";
 
-export default function ProductCard({ product, priority = false, variant = "default" }) {
+export default function ProductCard({ product: sourceProduct, priority = false, variant = "default" }) {
+  const product = useCampaignProduct(sourceProduct);
   const router = useRouter();
   const { t, language } = useLanguage();
   const addItem = useCartStore((state) => state.addItem);

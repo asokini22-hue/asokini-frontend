@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Save, Loader2, Globe, Bell, BarChart3 } from "lucide-react";
@@ -141,6 +142,11 @@ export default function AdminSettingsPage() {
           <span>{t("সেভ করুন", "Save settings")}</span>
         </button>
       </div>
+
+      <Link href="/admin/campaigns" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-green-200 bg-green-50 p-5 text-green-900">
+        <strong>{t("পণ্যের ক্যাম্পেইন", "Product campaigns")}</strong>
+        <span className="text-sm font-semibold">{t("অফার ও কাউন্টডাউন সেট করুন", "Set prices and countdowns")} →</span>
+      </Link>
 
       {/* ১. সাধারণ তথ্য ও ডেলিভারি চার্জ */}
       <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-4">

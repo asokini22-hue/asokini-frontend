@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
@@ -15,23 +15,19 @@ import {
 import CartIllustration from "@/components/shared/CartIllustration";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { useCartStore } from "@/store/useCartStore";
+import { usePricedItems } from "@/hooks/useCampaign";
 import { toBanglaDigits } from "@/lib/utils";
 
 export default function CartDrawer() {
-  const [mounted, setMounted] = useState(false);
   const { t, language } = useLanguage();
 
   const isOpen = useCartStore((state) => state.isOpen);
   const closeCart = useCartStore((state) => state.closeCart);
-  const items = useCartStore((state) => state.items);
+  const cart = useCartStore((state) => state.items);
+  const { orderItems: items } = usePricedItems(cart, isOpen);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const removeItem = useCartStore((state) => state.removeItem);
-  const getSubtotal = useCartStore((state) => state.getSubtotal);
   const getTotalItems = useCartStore((state) => state.getTotalItems);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // কার্ট খোলা থাকলে ব্যাকগ্রাউন্ড স্ক্রল বন্ধ রাখা এবং Esc চাপলে বন্ধ করা
   useEffect(() => {
@@ -51,9 +47,9 @@ export default function CartDrawer() {
     };
   }, [isOpen, closeCart]);
 
-  if (!mounted || !isOpen) return null;
+  if (!isOpen || typeof document === "undefined") return null;
 
-  const subtotal = getSubtotal();
+  const subtotal = items.reduce((total, item) => total + item.price * item.quantity, 0);
   const totalItems = getTotalItems();
   const formatDigits = (value) =>
     language === "en" ? String(value) : toBanglaDigits(value);

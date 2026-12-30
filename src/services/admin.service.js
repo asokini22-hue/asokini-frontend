@@ -18,6 +18,8 @@ export const getAdminDashboard = () => apiClient.get("/admin/dashboard", uncache
 export const createAdminProduct = (formData) =>
   apiClient.post("/admin/products", formData, multipartConfig);
 export const getAdminProduct = (id) => apiClient.get(`/admin/products/${id}`, uncachedGetConfig);
+export const saveProductCampaign = (id, payload) =>
+  apiClient.patch(`/admin/products/${encodeURIComponent(id)}/campaign`, payload);
 export const updateAdminProduct = (id, formData) =>
   apiClient.patch(`/admin/products/${id}`, formData, multipartConfig);
 export const uploadAdminProductImage = (formData) =>

@@ -14,6 +14,8 @@ import {
 import { optimizeCloudinaryUrl, toBanglaDigits } from "@/lib/utils";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { useCartStore } from "@/store/useCartStore";
+import { useCampaignTime } from "@/hooks/useCampaign";
+import { campaignProduct } from "@/lib/campaignPricing.cjs";
 
 const OFFER_INTERVAL = 6000;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
@@ -78,6 +80,7 @@ export default function HeroSlider({
   const bannerIdx = bannerCount ? current % bannerCount : 0;
 
   // টপ ৫টি সর্বোচ্চ ডিসকাউন্ট প্রোডাক্ট বাছাই ও সর্ট করা
+  const now = useCampaignTime(discountProducts.length ? discountProducts : [discountProduct]);
   const offerSlides = useMemo(() => {
     const source =
       Array.isArray(discountProducts) && discountProducts.length > 0
@@ -87,6 +90,7 @@ export default function HeroSlider({
         : [];
 
     const withPricing = source
+      .map(product => now === null ? product : campaignProduct(product, now))
       .map((product) => ({
         product,
         pricing: getProductPricing(product),
@@ -105,7 +109,7 @@ export default function HeroSlider({
       slides.push(slide);
     }
     return slides;
-  }, [discountProducts, discountProduct]);
+  }, [discountProducts, discountProduct, now]);
 
   const [offerIdx, setOfferIdx] = useState(0);
   const [offerTouched, setOfferTouched] = useState(false);

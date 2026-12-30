@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueries } from "@tanstack/react-query";
+import { usePricedItems } from "@/hooks/useCampaign";
 import Image from "next/image";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -12,7 +12,6 @@ import { Loader2, ShieldCheck, Truck, CheckCircle2 } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
 import { createCodOrder } from "@/services/order.service";
 import { BD_DISTRICTS } from "@/lib/districts";
-import { getProductBySlug } from "@/services/product.service";
 import { hasFreeDelivery } from "@/lib/productDelivery";
 import { trackEcommerce } from "@/lib/analytics";
 import { dispatchTracking } from "@/lib/trackingQueue";
@@ -95,16 +94,7 @@ export default function CheckoutForm({
   const clearCart = useCartStore((state) => state.clearCart);
 
   // ল্যান্ডিং পেজ থেকে customItems দিলে সেটি, নাহলে কার্টের আইটেম ব্যবহার হবে
-  const orderItems = customItems ?? cartItems;
-  const productSlugs = [...new Set(orderItems.map((item) => item.slug).filter(Boolean))];
-  const deliveryProducts = useQueries({
-    queries: productSlugs.map((slug) => ({
-      queryKey: ["product", slug],
-      queryFn: () => getProductBySlug(slug),
-      staleTime: 0,
-      gcTime: 0,
-    })),
-  });
+  const { orderItems, queries: deliveryProducts } = usePricedItems(customItems ?? cartItems);
   const checkingDelivery = deliveryProducts.some((query) => query.isPending && query.isFetching);
   const freeDelivery = deliveryProducts.length > 0 &&
     orderItems.every((item) => item.slug) &&
@@ -163,7 +153,7 @@ export default function CheckoutForm({
       const sourceUrl =
         typeof window !== "undefined" ? window.location.href : "";
 
-      // ডকুমেন্টেশন §৭(ঙ) অনুযায়ী পেলোড (ক্লায়েন্ট থেকে কোনো দাম যাবে না)
+      // The API calculates prices and rejects an order if the displayed price changed.
       const payload = {
         customer: {
           name: formData.name,
@@ -177,6 +167,7 @@ export default function CheckoutForm({
         items: orderItems.map((item) => ({
           productId: item.productId,
           variantId: item.variantId || null,
+          expectedUnitPrice: Number(item.price),
           quantity: Number(item.quantity),
         })),
         tracking: {
@@ -276,6 +267,9 @@ export default function CheckoutForm({
 
       router.push(`/order-success?${query}`);
     } catch (error) {
+      if (error?.status === 409) {
+        await Promise.all(deliveryProducts.map(query => query.refetch()));
+      }
       const errorMsg =
         error?.response?.data?.message ||
         error?.message ||

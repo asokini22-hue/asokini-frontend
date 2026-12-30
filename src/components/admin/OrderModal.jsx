@@ -8,6 +8,8 @@ import {
 import { createAdminOrder, editAdminOrder, getAdminProduct } from "@/services/admin.service";
 import { manualOrderSources } from "@/lib/orderSources";
 import { BD_DISTRICTS } from "@/lib/districts";
+import { useCampaignTime } from "@/hooks/useCampaign";
+import { campaignProduct } from "@/lib/campaignPricing.cjs";
 import { hasFreeDelivery } from "@/lib/productDelivery";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { formatDeliveryCharge, formatPrice } from "@/lib/utils";
@@ -61,7 +63,9 @@ export default function OrderModal({ order = newOrder, settings, onClose, onSave
       staleTime: 0,
     })),
   });
-  const products = new Map(ids.map((id, i) => [id, queries[i].data?.data]));
+  const fetched = queries.map(query => query.data?.data);
+  const now = useCampaignTime(fetched);
+  const products = new Map(ids.map((id, i) => [id, now === null ? fetched[i] : campaignProduct(fetched[i], now)]));
   const save = useMutation({
     mutationFn: (payload) => creating ? createAdminOrder(payload) : editAdminOrder(order.id, payload),
     onSuccess: ({ data }) => onSaved(data),

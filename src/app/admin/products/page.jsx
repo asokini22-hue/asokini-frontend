@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import {
   Plus,
   Pencil,
+  Megaphone,
   Trash2,
   Copy,
   Save,
@@ -325,6 +326,11 @@ function AdminProductList() {
                               <Copy className="w-4 h-4" />
                             </button>
                           )}
+                          <Link href={`/admin/campaigns?product=${encodeURIComponent(product.id)}`}
+                            title={t("ক্যাম্পেইন", "Campaign")} aria-label={t("ক্যাম্পেইন", "Campaign") + " · " + product.name}
+                            className={`rounded-lg p-1.5 hover:bg-green-100 ${product.campaign?.enabled ? "bg-green-50 text-green-800" : "text-gray-600"}`}>
+                            <Megaphone className="size-4" />
+                          </Link>
                           <Link
                             href={`/admin/products/${product.id}/edit`}
                             title={t("এডিট", "Edit")}

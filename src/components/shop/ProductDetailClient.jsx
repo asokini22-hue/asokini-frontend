@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import ProductHighlights from "./ProductHighlights";
+import CampaignBanner from "./CampaignBanner";
+import { useCampaignProduct } from "@/hooks/useCampaign";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -37,11 +39,12 @@ const airPumpOptions = [
 ];
 
 export default function ProductDetailClient({
-  product,
+  product: sourceProduct,
   settings,
   initialVariantId,
   focusedMode = false,
 }) {
+  const product = useCampaignProduct(sourceProduct);
   const router = useRouter();
   const { t, language } = useLanguage();
   const addItem = useCartStore((state) => state.addItem);
@@ -56,8 +59,11 @@ export default function ProductDetailClient({
   const variants = normalizeVariantSizes(product?.variants || []);
   const hasVariants = variants.length > 0;
 
-  const [selectedVariantId, setSelectedVariantId] = useState(initialVariantId);
-  const [selectedPumpType, setSelectedPumpType] = useState("analog");
+  // Keep the shopper's selected size even when its campaign ends.
+  const [selectedVariantId, setSelectedVariantId] = useState(() =>
+    initialVariantId || variants.find(v => v.campaignActive && (v.stock > 0 || product.allowPreorder))?.id);
+  const [selectedPumpType, setSelectedPumpType] = useState(() =>
+    variants.find(v => v.campaignActive && v.stock > 0)?.name?.toLowerCase() === "digital" ? "digital" : "analog");
   const isAirPumpPage = !focusedMode && product.slug === "car-air-pump";
   const pumpOptions = isAirPumpPage
     ? airPumpOptions.map((option) => ({
@@ -81,7 +87,7 @@ export default function ProductDetailClient({
 
   // The existing product can still be sold as Analog while it has no variant records.
   const useBaseAnalog = selectedPumpOption?.id === "analog" && !hasVariants &&
-    Number(product.salePrice ?? product.basePrice) === selectedPumpOption.price;
+    (product.campaignActive || Number(product.salePrice ?? product.basePrice) === selectedPumpOption.price);
   const pumpOptionUnavailable = isAirPumpPage && !selectedVariant && !useBaseAnalog;
 
   // দাম ও ডিসকাউন্ট হিসাব
@@ -91,6 +97,9 @@ export default function ProductDetailClient({
     ? selectedPumpOption.price
     : salePrice ?? basePrice ?? 0;
   const savings = Number(basePrice) - Number(effectivePrice);
+  const banner = !pumpOptionUnavailable && (selectedVariant ?? product).campaignActive
+    ? <CampaignBanner campaign={product.campaign} regular={basePrice} price={effectivePrice} />
+    : null;
   const viewedProductId = useRef(null);
   const productId = product.id;
   const productName = product.name;
@@ -129,7 +138,7 @@ export default function ProductDetailClient({
               className={`flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-xl border px-3 py-2 text-left text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${selected ? "border-orange-500 bg-orange-100 text-orange-900" : "border-gray-300 bg-white text-gray-800 hover:border-orange-400"}`}
             >
               <span>{t(labelBn, label)}</span>
-              <span>{formatPrice(variant?.salePrice ?? variant?.price ?? price, language)}</span>
+              <span>{formatPrice(id === "analog" && !hasVariants && product.campaignActive ? product.salePrice : variant?.salePrice ?? variant?.price ?? price, language)}</span>
             </button>
           );
         })}
@@ -315,7 +324,7 @@ export default function ProductDetailClient({
                 <h2 className="text-base sm:text-lg font-bold text-gray-900">
                   {product.name}
                 </h2>
-                <div className="flex items-baseline gap-2 mt-1" aria-live="polite">
+                {!banner && <div className="flex items-baseline gap-2 mt-1" aria-live="polite">
                   <span className="text-xl font-bold text-orange-600">
                     {formatPrice(effectivePrice, language)}
                   </span>
@@ -325,10 +334,11 @@ export default function ProductDetailClient({
                     </span>
                   )}
                   <span className="text-xs text-gray-600">{t("প্রতি পিস", "per item")}</span>
-                </div>
+                </div>}
               </div>
             </div>
 
+            {banner}
             {variantPicker}
             {quantityControls}
           </div>
@@ -466,8 +476,9 @@ export default function ProductDetailClient({
             <ProductHighlights description={product.shortDesc} />
 
             <div className="space-y-3 rounded-2xl border border-orange-100 bg-orange-50/45 p-3 sm:p-4">
+              {banner}
               <div className="flex flex-wrap items-center justify-between gap-2" aria-live="polite">
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                {!banner && <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <span className="text-3xl font-extrabold text-orange-700 sm:text-4xl">
                     {formatPrice(effectivePrice, language)}
                   </span>
@@ -475,13 +486,13 @@ export default function ProductDetailClient({
                     <del className="text-sm text-gray-500 sm:text-base">{formatPrice(basePrice, language)}</del>
                   )}
                   <span className="text-xs text-gray-600">{t("প্রতি পিস", "per item")}</span>
-                </div>
+                </div>}
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${stockBadge.className}`}>
                   {t(stockBadge.label, stockLabelEn)}
                 </span>
               </div>
 
-              {savings > 0 && (
+              {!banner && savings > 0 && (
                 <p className="flex items-center gap-1.5 text-sm font-semibold text-orange-800">
                   <Tag aria-hidden="true" className="size-4 shrink-0" />
                   {t("প্রতি পিসে সাশ্রয়", "Save per item")} {formatPrice(savings, language)}
