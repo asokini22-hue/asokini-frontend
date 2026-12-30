@@ -26,7 +26,7 @@ export default function AdminDashboardPage() {
     queryFn: getAdminDashboard,
     staleTime: 30 * 1000,
     refetchOnWindowFocus: true,
-    refetchInterval: 60_000,
+    refetchInterval: 30_000,
   });
 
   const stats = data?.data || {};

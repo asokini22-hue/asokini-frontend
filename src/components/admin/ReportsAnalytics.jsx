@@ -276,6 +276,7 @@ export default function ReportsAnalytics() {
     queryKey: ["admin-orders", "", ""],
     queryFn: () => getAdminOrders(),
     staleTime: 15 * 1000,
+    refetchInterval: 30_000,
     refetchOnWindowFocus: true,
   });
   const orders = Array.isArray(data?.data) ? data.data : EMPTY_ORDERS;

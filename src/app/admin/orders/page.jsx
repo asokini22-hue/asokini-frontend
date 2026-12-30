@@ -30,6 +30,7 @@ import { useSettings } from "@/hooks/useSettings";
 import InvoicePrint from "@/components/admin/InvoicePrint";
 import OrderModal from "@/components/admin/OrderModal";
 import { manualOrderSources } from "@/lib/orderSources";
+import { courierBadge } from "@/lib/courierStatus";
 import { formatDeliveryCharge, formatPrice, toBanglaDigits } from "@/lib/utils";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 
@@ -67,24 +68,10 @@ const ALLOWED_NEXT = {
   RETURNED: [],
 };
 
-const courierLabels = {
-  in_review: "যাচাই চলছে", pending: "অপেক্ষমাণ", assigned: "অ্যাসাইন করা হয়েছে",
-  rider_assigned: "রাইডার অ্যাসাইন হয়েছে", in_transit: "পথে", out_for_delivery: "ডেলিভারির পথে",
-  delivered: "ডেলিভারি সম্পন্ন", delivered_approval_pending: "ডেলিভারি অনুমোদনের অপেক্ষায়",
-  cancelled: "বাতিল", cancelled_approval_pending: "বাতিলের অনুমোদন বাকি",
-  partial_delivered: "আংশিক ডেলিভারি", partial_delivered_approval_pending: "আংশিক ডেলিভারির অনুমোদন বাকি",
-  hold: "স্থগিত", returned: "ফেরত", unknown: "স্ট্যাটাস অজানা",
-};
-
 function orderBadge(order) {
   const state = order.courierStatus;
   if (!state || order.status !== "SHIPPED") return STATUS_BADGE[order.status] || STATUS_BADGE.PENDING;
-  const englishLabel = state.replaceAll("_", " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
-  let className = "bg-sky-100 text-sky-800";
-  if (state === "delivered") className = "bg-emerald-100 text-emerald-800";
-  else if (["cancelled", "returned"].includes(state)) className = "bg-red-100 text-red-800";
-  else if (["in_review", "hold", "unknown"].includes(state) || state.endsWith("pending")) className = "bg-amber-100 text-amber-900";
-  return { label: Object.hasOwn(courierLabels, state) ? courierLabels[state] : englishLabel, englishLabel, className };
+  return courierBadge(state);
 }
 
 function ProductPhoto({ item }) {

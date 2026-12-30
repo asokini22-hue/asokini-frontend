@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { getOrderHistory, removeOrderFromHistory, saveOrderToHistory } from "@/lib/orderHistory";
 import { toBanglaDigits } from "@/lib/utils";
+import { courierBadge } from "@/lib/courierStatus";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { trackOrder } from "@/services/order.service";
 
@@ -50,6 +51,30 @@ function TrackingForm({ initialOrderNumber }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [trackedOrder, setTrackedOrder] = useState(null);
+  const [lookup, setLookup] = useState(null);
+  const shipped = trackedOrder?.status === "SHIPPED";
+  useEffect(() => {
+    if (!shipped || !lookup) return;
+    let active = true;
+    let pending = false;
+    const timer = setInterval(async () => {
+      if (document.hidden || pending) return;
+      pending = true;
+      try {
+        const result = await trackOrder(lookup);
+        if (active && result?.success) setTrackedOrder(result.data);
+      } catch (err) {
+        // Keep the last verified result during a temporary outage.
+        if ([400, 404, 429].includes(err.status)) clearInterval(timer);
+      } finally {
+        pending = false;
+      }
+    }, 30_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [lookup, shipped]);
   const { data: history = [], refetch: refreshHistory } = useQuery({
     queryKey: ["local-order-history"],
     queryFn: getOrderHistory,
@@ -67,16 +92,18 @@ function TrackingForm({ initialOrderNumber }) {
     setLoading(true);
 
     try {
-      const result = await trackOrder({
+      const request = {
         orderNumber: targetOrderNo.trim(),
         phone: targetPhone.trim(),
-      });
+      };
+      const result = await trackOrder(request);
 
       if (!result?.success) {
         setError(result?.message || t("অর্ডার খুঁজে পাওয়া যায়নি।", "Order not found."));
         return;
       }
 
+      setLookup(request);
       setTrackedOrder(result.data);
       if (getOrderHistory().some((item) => item.orderNumber === result.data.orderNumber)) {
         saveOrderToHistory({ ...result.data, phone: targetPhone.trim() });
@@ -122,6 +149,7 @@ function TrackingForm({ initialOrderNumber }) {
     ? STATUS_MAP[trackedOrder.status] || STATUS_MAP.PENDING
     : null;
   const StatusIcon = statusInfo?.icon;
+  const progress = shipped && trackedOrder.courierStatus ? courierBadge(trackedOrder.courierStatus) : null;
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8 sm:py-12 space-y-8">
@@ -181,10 +209,11 @@ function TrackingForm({ initialOrderNumber }) {
                 </p>
               </div>
               <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold ${statusInfo.color}`}
+                aria-live="polite"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold ${progress?.className || statusInfo.color}`}
               >
                 {StatusIcon && <StatusIcon className="w-4 h-4" />}
-                {t(statusInfo.label, statusInfo.englishLabel)}
+                {progress ? t(progress.label, progress.englishLabel) : t(statusInfo.label, statusInfo.englishLabel)}
               </span>
             </div>
 
@@ -198,6 +227,12 @@ function TrackingForm({ initialOrderNumber }) {
                 {trackedOrder.trackingCode && (
                   <span>
                     <strong>{t("ট্র্যাকিং কোড:", "Tracking code:")}</strong> {trackedOrder.trackingCode}
+                  </span>
+                )}
+                {trackedOrder.courierCheckedAt && (shipped || trackedOrder.status === "DELIVERED") && (
+                  <span className="w-full text-xs">
+                    {t("কুরিয়ারের সর্বশেষ আপডেট", "Last courier update")} · {" "}
+                    {new Date(trackedOrder.courierCheckedAt).toLocaleString(language === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka" })}
                   </span>
                 )}
               </div>
