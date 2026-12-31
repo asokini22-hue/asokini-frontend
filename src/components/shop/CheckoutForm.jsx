@@ -11,7 +11,6 @@ import { toast } from "sonner";
 import { Loader2, ShieldCheck, Truck, CheckCircle2 } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
 import { createCodOrder } from "@/services/order.service";
-import { BD_DISTRICTS } from "@/lib/districts";
 import { hasFreeDelivery } from "@/lib/productDelivery";
 import { trackEcommerce } from "@/lib/analytics";
 import { dispatchTracking } from "@/lib/trackingQueue";
@@ -65,12 +64,10 @@ const createCheckoutSchema = (t) =>
     deliveryZone: z.enum(DELIVERY_OPTIONS.map(({ zone }) => zone), {
       error: t("ডেলিভারি এলাকা নির্বাচন করুন", "Select a delivery area"),
     }),
-    district: z.enum(BD_DISTRICTS, { error: t("জেলা নির্বাচন করুন", "Select a district") }),
-    area: z.string().trim().min(1, t("থানা বা উপজেলা লিখুন", "Enter your thana or upazila")).max(80),
     address: z
       .string()
       .trim()
-      .min(5, t("বাসা/রোড/গ্রামের বিস্তারিত ঠিকানা লিখুন", "Enter your detailed home, road, or village address"))
+      .min(5, t("থানা/উপজেলা ও জেলাসহ পুরো ঠিকানা লিখুন", "Enter your full address, including thana or upazila and district"))
       .max(250, t("ঠিকানা অনেক বড় হয়ে গেছে", "Address is too long")),
     note: z.string().trim().max(250).optional().or(z.literal("")),
     website: z.string().optional(),
@@ -102,7 +99,6 @@ export default function CheckoutForm({
 
   const {
     register,
-    setValue,
     handleSubmit,
     control,
     formState: { errors },
@@ -112,8 +108,6 @@ export default function CheckoutForm({
       name: "",
       phone: "",
       deliveryZone: "DHAKA",
-      district: "ঢাকা",
-      area: "",
       address: "",
       note: "",
       website: "",
@@ -160,8 +154,6 @@ export default function CheckoutForm({
           phone: formData.phone, // ইতিমধ্যেই normalizeBdPhone দিয়ে ক্লিন করা
           address: formData.address,
           deliveryZone: formData.deliveryZone,
-          district: formData.district,
-          area: formData.area,
           note: formData.note || "",
         },
         items: orderItems.map((item) => ({
@@ -375,12 +367,7 @@ export default function CheckoutForm({
                 <input
                   type="radio"
                   value={zone}
-                  {...register("deliveryZone", {
-                    onChange: (event) => {
-                      const inside = event.target.value === "DHAKA";
-                      setValue("district", inside ? "ঢাকা" : "", { shouldValidate: inside });
-                    },
-                  })}
+                  {...register("deliveryZone")}
                   className="peer sr-only"
                 />
                 <span className="flex min-h-11 w-full items-center justify-center rounded-xl border border-gray-300 px-2 py-2 text-center text-sm font-semibold text-gray-700 peer-checked:border-orange-500 peer-checked:bg-orange-50 peer-checked:text-orange-800 peer-focus-visible:ring-2 peer-focus-visible:ring-orange-500 peer-focus-visible:ring-offset-2">
@@ -394,43 +381,19 @@ export default function CheckoutForm({
           )}
         </fieldset>
 
-        <div className="grid grid-cols-2 gap-3">
-          <label className="min-w-0 text-sm font-semibold text-gray-700">
-            {t("জেলা", "District")} <span className="text-red-500">*</span>
-            <select
-              {...register("district", {
-                onChange: (event) => {
-                  if (event.target.value !== "ঢাকা") setValue("deliveryZone", "OUTSIDE_DHAKA");
-                },
-              })}
-              className="mt-1 h-11 w-full rounded-xl border border-gray-300 bg-white px-2 font-normal focus:border-orange-500 focus:outline-none"
-            >
-              <option value="" disabled>{t("জেলা নির্বাচন করুন", "Select district")}</option>
-              {BD_DISTRICTS.map((district) => <option key={district}>{district}</option>)}
-            </select>
-            {errors.district && <span className="text-xs font-normal text-red-600">{errors.district.message}</span>}
-          </label>
-          <label className="min-w-0 text-sm font-semibold text-gray-700">
-            {t("থানা / উপজেলা", "Thana / Upazila")} <span className="text-red-500">*</span>
-            <input
-              {...register("area")}
-              maxLength={80}
-              placeholder={t("থানা বা উপজেলা", "Thana or upazila")}
-              className="mt-1 h-11 w-full rounded-xl border border-gray-300 px-3 font-normal focus:border-orange-500 focus:outline-none"
-            />
-            {errors.area && <span className="text-xs font-normal text-red-600">{errors.area.message}</span>}
-          </label>
-        </div>
-
         {/* বিস্তারিত ঠিকানা */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1">
-            {t("বিস্তারিত ঠিকানা", "Street or village address")} <span className="text-red-500">*</span>
+          <label htmlFor={`${formId}-address`} className="block text-sm font-semibold text-gray-700 mb-1">
+            {t("ডেলিভারির ঠিকানা", "Delivery address")} <span className="text-red-500">*</span>
+            <span className="mt-1 block font-normal text-gray-600">
+              {t("বাসা/রোড বা গ্রাম, থানা/উপজেলা ও জেলা লিখুন।", "Include your house, road or village, thana or upazila, and district.")}
+            </span>
           </label>
           <textarea
-            rows={2}
+            id={`${formId}-address`}
+            rows={3}
             maxLength={250}
-            placeholder={t("বাসা, রোড, গ্রাম/মহল্লা ও পরিচিত স্থান লিখুন", "House, road, village or neighborhood, nearby landmark")}
+            placeholder={t("যেমন: বাসা ১২, রোড ৩, কান্দিরপাড়, কোতোয়ালি, কুমিল্লা", "e.g. House 12, Road 3, Kandirpar, Kotwali, Cumilla")}
             {...register("address")}
             className="w-full p-3.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-orange-500 resize-none"
           />
@@ -443,11 +406,12 @@ export default function CheckoutForm({
 
         {/* নোট */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1">
-            {t("ডেলিভারি নির্দেশনা", "Delivery instructions")}{" "}
+          <label htmlFor={`${formId}-note`} className="block text-sm font-semibold text-gray-700 mb-1">
+            {t("ডেলিভারি নির্দেশনা / নোট", "Delivery instructions / Note")}{" "}
             <span className="text-xs text-gray-400">{t("(ঐচ্ছিক)", "(optional)")}</span>
           </label>
           <input
+            id={`${formId}-note`}
             type="text"
             maxLength={250}
             placeholder={t("কুরিয়ারের জন্য নির্দেশনা লিখুন", "Add instructions for the courier")}
