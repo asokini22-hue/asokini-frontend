@@ -13,11 +13,12 @@ import { useCartStore } from "@/store/useCartStore";
 import ProductLandingRenderer from "@/components/landing/ProductLandingRenderer";
 import { getSectionStyleProps } from "@/lib/sectionThemes";
 import { normalizeVariantSizes } from "@/lib/productVariants";
+import { heaterModels, ROOM_HEATER_SLUG } from "@/lib/roomHeater";
 import { hasFreeDelivery } from "@/lib/productDelivery";
 import { trackEcommerce } from "@/lib/analytics";
 import CheckoutForm from "@/components/shop/CheckoutForm";
 import ProductReviewsSection from "@/components/shop/ProductReviewsSection";
-import ProductVariantPicker from "@/components/shop/ProductVariantPicker";
+import ProductVariantPicker, { HeaterModelPicker } from "@/components/shop/ProductVariantPicker";
 import DeliveryEstimate from "@/components/shop/DeliveryEstimate";
 import VideoFacade from "@/components/landing/VideoFacade";
 import {
@@ -56,8 +57,9 @@ export default function ProductDetailClient({
     : [{ url: "/placeholder.png" }];
   const [imageIndex, setImageIndex] = useState(null);
 
-  const variants = normalizeVariantSizes(product?.variants || []);
-  const hasVariants = variants.length > 0;
+  const isHeater = product.slug === ROOM_HEATER_SLUG;
+  const variants = isHeater ? heaterModels(product) : normalizeVariantSizes(product?.variants || []);
+  const hasVariants = Boolean(product.variants?.length);
 
   // Keep the shopper's selected size even when its campaign ends.
   const [selectedVariantId, setSelectedVariantId] = useState(() =>
@@ -74,7 +76,7 @@ export default function ProductDetailClient({
   const selectedPumpOption = pumpOptions.find((option) => option.id === selectedPumpType);
   const selectedVariant = isAirPumpPage
     ? selectedPumpOption?.variant
-    : variants.find((variant) => variant.id === selectedVariantId)
+    : variants.find((variant) => (variant.id ?? variant.name) === selectedVariantId)
       ?? variants.find((variant) => variant.stock > 0)
       ?? variants[0];
   const variantIndex = images.findIndex((image) => image.url === selectedVariant?.imageUrl);
@@ -89,15 +91,16 @@ export default function ProductDetailClient({
   const useBaseAnalog = selectedPumpOption?.id === "analog" && !hasVariants &&
     (product.campaignActive || Number(product.salePrice ?? product.basePrice) === selectedPumpOption.price);
   const pumpOptionUnavailable = isAirPumpPage && !selectedVariant && !useBaseAnalog;
+  const modelUnavailable = pumpOptionUnavailable || selectedVariant?.previewOnly;
 
   // দাম ও ডিসকাউন্ট হিসাব
-  const basePrice = hasVariants ? selectedVariant?.price : product?.basePrice;
-  const salePrice = hasVariants ? selectedVariant?.salePrice : product?.salePrice;
+  const basePrice = hasVariants || isHeater ? selectedVariant?.price : product?.basePrice;
+  const salePrice = hasVariants || isHeater ? selectedVariant?.salePrice : product?.salePrice;
   const effectivePrice = pumpOptionUnavailable
     ? selectedPumpOption.price
     : salePrice ?? basePrice ?? 0;
   const savings = Number(basePrice) - Number(effectivePrice);
-  const banner = !pumpOptionUnavailable && (selectedVariant ?? product).campaignActive
+  const banner = !modelUnavailable && (selectedVariant ?? product).campaignActive
     ? <CampaignBanner campaign={product.campaign} regular={basePrice} price={effectivePrice} />
     : null;
   const viewedProductId = useRef(null);
@@ -112,16 +115,27 @@ export default function ProductDetailClient({
   }, [effectivePrice, productId, productName, variantName]);
 
   const availableStock = hasVariants ? selectedVariant?.stock ?? 0 : product?.stock ?? 0;
-  const isOutOfStock = pumpOptionUnavailable ||
+  const isOutOfStock = modelUnavailable ||
     (!product.allowPreorder && (hasVariants ? availableStock <= 0 : product.stockStatus === "OUT_OF_STOCK"));
-  const orderUnavailableMessage = pumpOptionUnavailable
+  const orderUnavailableMessage = modelUnavailable
     ? t("এই ধরনটি এখন অর্ডার করা যাবে না", "This model is currently unavailable")
     : isOutOfStock ? t("স্টক নেই", "Out of stock") : null;
   const cannotOrder = Boolean(orderUnavailableMessage);
   const maxQuantity = product.allowPreorder ? 50 : Math.max(1, Math.min(50, availableStock));
   const quantity = Math.min(requestedQuantity, maxQuantity);
   const itemsTotal = effectivePrice * quantity;
-  const variantPicker = isAirPumpPage ? (
+  const selectVariant = (id) => {
+    setImageIndex(null);
+    setSelectedVariantId(id);
+  };
+  const variantPicker = isHeater ? (
+    <HeaterModelPicker
+      models={variants}
+      selected={selectedVariant}
+      onSelect={selectVariant}
+      allowPreorder={product.allowPreorder}
+    />
+  ) : isAirPumpPage ? (
     <fieldset>
       <legend className="mb-1.5 text-sm font-semibold text-gray-800">
         {t("মডেল বেছে নিন", "Choose model")}
@@ -149,10 +163,7 @@ export default function ProductDetailClient({
       glass={product.slug === "double-layer-tea-infuser-bottle"}
       variants={variants}
       selected={selectedVariant}
-      onSelect={(id) => {
-        setImageIndex(null);
-        setSelectedVariantId(id);
-      }}
+      onSelect={selectVariant}
       allowPreorder={product.allowPreorder}
     />
   );
@@ -246,7 +257,10 @@ export default function ProductDetailClient({
     }
 
     // নাহলে কার্টে যোগ করে সরাসরি চেকআউট পেজে নিয়ে যাবে
-    if (addSelectionToCart()) router.push("/checkout");
+    if (addSelectionToCart()) {
+      useCartStore.getState().closeCart();
+      router.push("/checkout");
+    }
   };
 
   const hasVideoSection = product?.landingSections?.some(

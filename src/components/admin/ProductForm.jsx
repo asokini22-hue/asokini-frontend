@@ -10,6 +10,7 @@ import { HOME_PRODUCT_SECTIONS, isHomeSectionTag } from "@/lib/homeProductSectio
 import { SECTION_THEMES } from "@/lib/sectionThemes";
 import VariantBuilder from "./VariantBuilder";
 import { formatVariantSize, normalizeVariantSizes, readVariantSize, variantOptionKey } from "@/lib/productVariants";
+import { heaterPreset, ROOM_HEATER_SLUG } from "@/lib/roomHeater";
 import { FREE_DELIVERY_TAG, hasFreeDelivery } from "@/lib/productDelivery";
 import {
   Save,
@@ -473,21 +474,25 @@ export default function ProductForm({ initialData = null }) {
   const regularPrice = variants.length ? primary?.price ?? "" : form.basePrice;
   const offerPrice = variants.length ? primary?.salePrice ?? "" : form.salePrice;
 
-  const addAirPumpVariants = () => {
-    const regularPrice = Math.max(Number(form.basePrice) || 0, 1850);
-    setVariants([
-      { name: "Digital", salePrice: 1850, stock: 96 },
-      { name: "Analog", salePrice: 1750, stock: 208 },
-    ].map((variant) => ({
+  const addModelVariants = (models) => {
+    setVariants(models.map((variant) => ({
       ...variant,
+      salePrice: variant.salePrice ?? "",
       key: nextVariantKey.current++,
       kind: "package",
       color: "",
       size: "",
       measurement: "custom",
       sku: "",
-      price: regularPrice,
     })));
+  };
+
+  const addAirPumpVariants = () => {
+    const price = Math.max(Number(form.basePrice) || 0, 1850);
+    addModelVariants([
+      { name: "Digital", price, salePrice: 1850, stock: 96 },
+      { name: "Analog", price, salePrice: 1750, stock: 208 },
+    ]);
   };
 
   // ল্যান্ডিং সেকশন হেল্পার
@@ -1068,6 +1073,15 @@ export default function ProductForm({ initialData = null }) {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {initialData?.slug === ROOM_HEATER_SLUG && variants.length === 0 && (
+              <button
+                type="button"
+                onClick={() => addModelVariants(heaterPreset(form))}
+                className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-800 hover:bg-orange-100"
+              >
+                {t("মিনি ও ১২০০W হিটার যোগ করুন", "Add Mini and 1200W heaters")}
+              </button>
+            )}
             {initialData?.slug === "car-air-pump" && variants.length === 0 && (
               <button
                 type="button"

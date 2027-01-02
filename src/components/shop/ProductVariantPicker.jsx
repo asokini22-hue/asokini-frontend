@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import { useLanguage } from "@/components/shared/LanguageProvider";
 import { readVariantSize, variantOptionKey } from "@/lib/productVariants";
+import { HEATER_1200, MINI_HEATER } from "@/lib/roomHeater";
 import { formatPrice, toBanglaDigits } from "@/lib/utils";
 import "./bottle-options.css";
 
@@ -45,6 +46,55 @@ function VariantButton({ active, swatch, outOfStock, onClick, children, glass, c
       {glass && price && <span className="bottle-price">{price}</span>}
       {outOfStock && <span className="sr-only">{outOfStock}</span>}
     </button>
+  );
+}
+
+export function HeaterModelPicker({ models, selected, onSelect, allowPreorder }) {
+  const { t, language } = useLanguage();
+  const labels = {
+    [MINI_HEATER]: t("মিনি রুম হিটার", MINI_HEATER),
+    [HEATER_1200]: t("১২০০W রুম হিটার", HEATER_1200),
+  };
+
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-sm font-semibold text-gray-800">{t("মডেল বেছে নিন", "Choose model")}</legend>
+      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+        {models.map((model) => {
+          const active = selected === model;
+          const key = model.id ?? model.name;
+          const status = model.previewOnly
+            ? t("এখন অর্ডার করা যাবে না", "Currently unavailable")
+            : !allowPreorder && model.stock <= 0 ? t("স্টক নেই", "Out of stock") : null;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onSelect(key)}
+              className={`flex min-w-0 cursor-pointer items-start justify-between gap-1 rounded-xl border p-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 sm:p-3 ${
+                active
+                  ? "border-orange-500 bg-orange-50 ring-1 ring-orange-500"
+                  : "border-slate-300 bg-white hover:border-orange-400"
+              }`}
+            >
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="wrap-anywhere text-sm font-semibold text-gray-900 sm:text-base">
+                  {Object.hasOwn(labels, model.name) ? labels[model.name] : model.name}
+                </span>
+                <span className={`text-lg font-extrabold leading-tight ${active ? "text-orange-700" : "text-slate-700"}`}>
+                  {formatPrice(model.salePrice ?? model.price, language)}
+                </span>
+                {status && <span className="text-xs font-medium text-red-700">{status}</span>}
+              </span>
+              <span aria-hidden="true" className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border sm:size-5 ${active ? "border-orange-600 bg-orange-600 text-white" : "border-slate-300"}`}>
+                {active && <Check size={12} strokeWidth={3.5} />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 

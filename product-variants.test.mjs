@@ -1,6 +1,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildVariantRows, formatVariantSize } from "./src/lib/productVariants.js";
+import { heaterModels, heaterPreset } from "./src/lib/roomHeater.js";
+
+test("heater setup preserves the original offer and adds separate 1200W stock", () => {
+  const product = { basePrice: 1499, salePrice: 890, stock: 250, variants: [] };
+  const [mini, power] = heaterPreset(product);
+  assert.deepEqual(mini, { name: "Mini Room Heater", price: 1499, salePrice: 890, stock: 250 });
+  assert.deepEqual(power, { name: "1200W Room Heater", price: 1250, salePrice: null, stock: 300 });
+  const preview = heaterModels(product);
+  assert.equal(preview[0].id, undefined);
+  assert.equal(preview[1].previewOnly, true);
+  assert.equal(preview[1].stock, 0);
+});
+
+test("saved heater IDs, prices and stock override the initial preset", () => {
+  const power = { id: "power", name: "1200W Room Heater", price: 1250, salePrice: 1190, stock: 7 };
+  const mini = { id: "mini", name: "Mini Room Heater", price: 1499, salePrice: 890, stock: 0 };
+  const variants = Object.freeze([power, mini]);
+  assert.deepEqual(heaterModels({ variants }), [mini, power]);
+});
 
 const colors = { type: "color", values: ["Green", "Pink", "Black", "green"] };
 const capacity = { type: "ml", values: ["350", "৫০০ মিলি", "500 ml"] };
